@@ -144,7 +144,11 @@ pages:
     - mkdir -p public
     - cp -r index.html app.bundle.js vendor src shared assets public/
     - cp LICENSE public/
-    - ls -R public | head -50
+    # A summary, not `ls -R public | head -50`: once the listing passed 50
+    # lines, head closed the pipe, ls died of SIGPIPE, and pipefail failed the
+    # job (exit 141) although the site was complete.
+    - test -f public/index.html && test -f public/app.bundle.js
+    - echo "public/ has $(find public -type f | wc -l) files, $(du -sh public | cut -f1)"
   artifacts:
     paths: [public]
   environment:

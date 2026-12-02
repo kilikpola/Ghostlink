@@ -6,6 +6,7 @@ const defaultConfig = getDefaultConfig(__dirname);
 // npm workspaces hoist node_modules to the repo root, outside Metro's project
 // root, so watch it and add it to the module search path.
 const repoRoot = path.resolve(__dirname, '..');
+const PINNED = new Set(['react', 'react-native']);
 
 const config = {
   watchFolders: [repoRoot],
@@ -31,6 +32,13 @@ const config = {
     resolveRequest: (context, moduleName, platform) => {
       if (platform === 'ios' && moduleName === 'react-native-push-notification') {
         return {type: 'empty'};
+      }
+      // One React and one React Native in the bundle. The repo root keeps
+      // React 18 for the web client, and libraries npm hoisted to the root
+      // would find it before this app's React 19 ("Invalid hook call").
+      // Resolve both as if imported from this app, wherever the import is.
+      if (PINNED.has(moduleName.startsWith('@') ? moduleName : moduleName.split('/')[0])) {
+        return context.resolveRequest({...context, originModulePath: path.join(__dirname, 'index.js')}, moduleName, platform);
       }
       return context.resolveRequest(context, moduleName, platform);
     },

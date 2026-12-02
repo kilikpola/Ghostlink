@@ -39,7 +39,7 @@
     "node": ">=22.12.0"
   },
   "dependencies": {
-    "ws": "^8.21.0"
+    "ws": "^8.23.1"
   },
   "devDependencies": {
     "@noble/ciphers": "^1.2.1",
@@ -53,5 +53,8 @@
   "allowScripts": {
     "esbuild@0.28.1": true,
     "electron@44.4.5": true
+  },
+  "overrides": {
+    "cross-spawn": "^7.1.2"
   }
 }

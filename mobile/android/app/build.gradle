@@ -4,19 +4,26 @@ apply plugin: "com.facebook.react"
 
 def nodeModulesDir = gradle.ext.nodeModulesDir
 
-// Reanimated cannot find the hoisted react-native by walking up; point it there.
+// Packages are split between mobile/node_modules and the repo root's (see
+// settings.gradle): find each one in either, this app's first.
+def findPackage = { String name ->
+    def dir = [file("../../node_modules/${name}"), file("../../../node_modules/${name}")]
+        .find { new File(it, "package.json").exists() }
+    if (dir == null) throw new GradleException("${name} not found. Run 'npm install' in the repo root.")
+    return dir
+}
+
+// Reanimated cannot find react-native by walking up from the root; point it there.
 project.ext.REACT_NATIVE_NODE_MODULES_DIR = new File(nodeModulesDir, "react-native").absolutePath
 
 react {
-    // Point every path at the hoisted node_modules rather than the default ../.
     root = file("../../")
-    reactNativeDir = file("${nodeModulesDir}/react-native")
-    codegenDir = file("${nodeModulesDir}/@react-native/codegen")
-    cliFile = file("${nodeModulesDir}/react-native/cli.js")
-    // The default is resolved relative to `root` as
-    // node_modules/react-native/sdks/hermesc/%OS-BIN%/hermesc, which misses the
-    // hoisted layout. Point at the real binary for this host.
-    hermesCommand = new File(nodeModulesDir, "react-native/sdks/hermesc/%OS-BIN%/hermesc").absolutePath
+    reactNativeDir = findPackage("react-native")
+    codegenDir = findPackage("@react-native/codegen")
+    cliFile = new File(findPackage("react-native"), "cli.js")
+
+    /* Autolinking */
+    autolinkLibrariesWithApp()
 }
 
 /**
@@ -24,8 +31,8 @@ react {
  */
 def enableProguardInReleaseBuilds = false
 
-/** The JavaScriptCore flavor ('org.webkit:android-jsc-intl:+' adds ICU, ~6MiB/ABI). */
-def jscFlavor = 'org.webkit:android-jsc:+'
+/** The JavaScriptCore flavor (unused: Hermes is on). The -intl variant adds ICU, ~6MiB/ABI. */
+def jscFlavor = 'io.github.react-native-community:jsc-android:2026004.+'
 
 android {
     ndkVersion rootProject.ext.ndkVersion
@@ -93,7 +100,7 @@ android {
                 signingConfig signingConfigs.release
             }
             minifyEnabled enableProguardInReleaseBuilds
-            proguardFiles getDefaultProguardFile("proguard-android.txt"), "proguard-rules.pro"
+            proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"
         }
     }
 }
@@ -124,7 +131,6 @@ gradle.taskGraph.whenReady { graph ->
 dependencies {
     // The version of react-native is set by the React Native Gradle Plugin
     implementation("com.facebook.react:react-android")
-    implementation("com.facebook.react:flipper-integration")
 
     if (hermesEnabled.toBoolean()) {
         implementation("com.facebook.react:hermes-android")
@@ -133,4 +139,3 @@ dependencies {
     }
 }
 
-apply from: file("${gradle.ext.nodeModulesDir}/@react-native-community/cli-platform-android/native_modules.gradle"); applyNativeModulesAppBuildGradle(project)

@@ -1,23 +1,33 @@
+// This app is an npm workspace of the repo root, so its packages are split:
+// React Native 0.88 and its Gradle plugin sit in mobile/node_modules (the root
+// keeps React 18 for the web client), libraries npm could hoist sit in the
+// root node_modules. Look in both, this app's first.
+pluginManagement {
+    def gradlePlugin = [file("../node_modules"), file("../../node_modules")]
+        .collect { new File(it, "@react-native/gradle-plugin") }
+        .find { new File(it, "package.json").exists() }
+    if (gradlePlugin == null) {
+        throw new GradleException(
+            "@react-native/gradle-plugin not found. Run 'npm install' in the repo root, then build again.")
+    }
+    includeBuild(gradlePlugin.path)
+}
+plugins { id("com.facebook.react.settings") }
+// Autolinking: asks the React Native CLI (run from mobile/) for the native
+// libraries, which finds them wherever npm placed them.
+extensions.configure(com.facebook.react.ReactSettingsExtension) { ex -> ex.autolinkLibrariesFromCommand() }
+
 rootProject.name = 'GhostLink'
 
-// This app is an npm workspace of the repo root, so npm hoists node_modules up
-// one more level than a standalone React Native project. Resolve it instead of
-// assuming ../node_modules, which only exists in the unhoisted layout.
 def resolveNodeModules = {
-    def candidates = [
-        file("../node_modules"),
-        file("../../node_modules")
-    ]
-    def found = candidates.find { new File(it, "react-native/package.json").exists() }
+    def found = [file("../node_modules"), file("../../node_modules")]
+        .find { new File(it, "react-native/package.json").exists() }
     if (found == null) {
         throw new GradleException(
-            "node_modules not found. Run 'npm install' in the repo root, then build again.")
+            "react-native not found. Run 'npm install' in the repo root, then build again.")
     }
     return found
 }
 gradle.ext.nodeModulesDir = resolveNodeModules()
 
-apply from: file("${gradle.ext.nodeModulesDir}/@react-native-community/cli-platform-android/native_modules.gradle")
-applyNativeModulesSettingsGradle(settings)
 include ':app'
-includeBuild("${gradle.ext.nodeModulesDir}/@react-native/gradle-plugin")

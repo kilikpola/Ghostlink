@@ -3,14 +3,13 @@ buildscript {
         // Native modules that cannot find the hoisted react-native read this.
         REACT_NATIVE_NODE_MODULES_DIR = new File(gradle.ext.nodeModulesDir, "react-native").absolutePath
 
-        buildToolsVersion = "35.0.0"
+        // React Native 0.88 template values.
+        buildToolsVersion = "37.0.0"
         minSdkVersion = 24
-        compileSdkVersion = 34
-        targetSdkVersion = 34
-        // NDK 26 for RN 0.73: Reanimated 3.6 builds with -Werror and NDK 27's
-        // Clang adds warnings it trips. Do not raise without bumping Reanimated.
-        ndkVersion = "26.1.10909125"
-        kotlinVersion = "1.8.0"
+        compileSdkVersion = 37
+        targetSdkVersion = 36
+        ndkVersion = "27.1.12297006"
+        kotlinVersion = "2.2.0"
     }
     repositories {
         google()

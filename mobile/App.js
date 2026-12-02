@@ -7,7 +7,7 @@
 
 import React, {useEffect, useMemo} from 'react';
 import {StyleSheet, StatusBar, Platform} from 'react-native';
-import {NavigationContainer} from '@react-navigation/native';
+import {NavigationContainer, DarkTheme} from '@react-navigation/native';
 import {SafeAreaProvider} from 'react-native-safe-area-context';
 import {GestureHandlerRootView} from 'react-native-gesture-handler';
 
@@ -136,6 +136,8 @@ function AppNavigator() {
   const navigationTheme = useMemo(
     () => ({
       dark: true,
+      // React Navigation 7 requires the theme's font set; use its own.
+      fonts: DarkTheme.fonts,
       colors: {
         primary: theme.accent,
         background: theme.bg,

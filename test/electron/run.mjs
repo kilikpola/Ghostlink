@@ -49,6 +49,8 @@ ok(a.peerCacheSealed === true && a.peerCacheHasPlaintextDana === false, 'availab
 ok(a.verifiedSealed === true && a.fragMetaHasPlaintextEve === false, 'available: gl_verified_contacts + gl_fragment_meta are sealed too (Item 6)');
 ok(a.bannerShown === false, 'available: no fail-closed banner');
 ok(a.vaultKeyPresent === false, 'available: the removed gl_vault_key (LocalVault) is deleted by the startup migration (Part 3)');
+ok(a.migrationControlPresent === true, 'control: a key no migration touches survives the same boot (the probe sees surviving keys)');
+ok(a.yggEnabledPresent === false && a.yggAddressPresent === false, 'available: the removed gl_yggdrasil_enabled / gl_yggdrasil_address settings are deleted by the startup migration');
 ok(a.firstReadAt == null || a.firstReadAt >= a.bootDoneAt, 'available: no contact read precedes the vault install (ordering)');
 
 const u = run('basic', 'renderer-boot.electron.cjs', ['unavailable']);

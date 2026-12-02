@@ -318,7 +318,6 @@
 
     getNetworkStats() {
       const peers = this.inspectPeers();
-      const connStates = this.dumpConnectionStates();
       return {
         totalPeers: peers.length,
         connectedPeers: peers.filter(p => p.pcState === 'connected').length,

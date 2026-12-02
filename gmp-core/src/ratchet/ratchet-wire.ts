@@ -73,8 +73,3 @@ export function toData(message: Uint8Array): Uint8Array {
   out.set(message, 1);
   return out;
 }
-
-/** The ratchet message in a DATA plaintext, or null if it is not one. */
-export function fromData(plaintext: Uint8Array): Uint8Array | null {
-  return plaintext.length > 1 && plaintext[0] === RATCHET_CONTENT_TYPE ? plaintext.slice(1) : null;
-}

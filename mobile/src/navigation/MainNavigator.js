@@ -2,7 +2,7 @@
  * GhostLink Mobile — Main Stack Navigator
  *
  * Conditional rendering: no identity -> Setup screen, else -> main stack.
- * Main stack: ChatList (home), Chat, Call, Settings, Recovery.
+ * Main stack: ChatList (home), Chat, Call, Settings (+ SettingsPage), Recovery.
  * Dark theme throughout, no default headers, slide-from-right transitions.
  */
 
@@ -68,6 +68,8 @@ function MainNavigator() {
         options={{presentation: 'modal'}}
       />
       <MainStack.Screen name="Settings" component={SettingsScreen} />
+      {/* One settings category (route.params.page), pushed from Settings. */}
+      <MainStack.Screen name="SettingsPage" component={SettingsScreen} />
       <MainStack.Screen name="Recovery" component={RecoveryScreen} />
     </MainStack.Navigator>
   );

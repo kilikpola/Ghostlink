@@ -13,6 +13,7 @@ import {GestureHandlerRootView} from 'react-native-gesture-handler';
 
 import {AppProvider} from './src/context/AppContext';
 import {ThemeProvider, useTheme} from './src/context/ThemeContext';
+import {AppLockProvider} from './src/context/AppLockContext';
 import RootNavigator from './src/navigation/MainNavigator';
 
 // ═══════════════════════════════════════════════════════════════
@@ -182,7 +183,10 @@ export default function App() {
       <SafeAreaProvider>
         <AppProvider>
           <ThemeProvider>
-            <AppNavigator />
+            {/* PIN / pattern / face / fingerprint lock over everything. */}
+            <AppLockProvider>
+              <AppNavigator />
+            </AppLockProvider>
           </ThemeProvider>
         </AppProvider>
       </SafeAreaProvider>

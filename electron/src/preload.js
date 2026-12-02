@@ -18,7 +18,6 @@ const SEND_CHANNELS = [
   'notify',
   'badge-count',
   'clipboard-write',
-  'install-update',
 ];
 
 const INVOKE_CHANNELS = [
@@ -30,13 +29,14 @@ const INVOKE_CHANNELS = [
   'contact-vault-replace',
   'secure-storage-status',
   'bridge-token',
+  'app-icon-get',
+  'app-icon-set',
+  'app-lock-touchid-available',
+  'app-lock-touchid',
 ];
 
 const RECEIVE_CHANNELS = [
   'deep-link',
-  'update-available',
-  'update-downloaded',
-  'update-error',
   'tray-action',
 ];
 
@@ -94,12 +94,6 @@ contextBridge.exposeInMainWorld('ghostlink', {
   /* ── Deep links ─────────────────────────────────────────────── */
   onDeepLink: (callback) => secureOn('deep-link', callback),
 
-  /* ── Auto-update ────────────────────────────────────────────── */
-  onUpdateAvailable: (callback) => secureOn('update-available', callback),
-  onUpdateDownloaded: (callback) => secureOn('update-downloaded', callback),
-  onUpdateError: (callback) => secureOn('update-error', callback),
-  installUpdate: () => secureSend('install-update'),
-
   gmp: {
     start: (seed) => secureInvoke('gmp-start', seed),
     restore: (phrase, confirmedNodeId, replaceConfirmation) => secureInvoke('gmp-restore', phrase, confirmedNodeId, replaceConfirmation),
@@ -124,6 +118,18 @@ contextBridge.exposeInMainWorld('ghostlink', {
 
   /* ── Per-launch bridge token (presented as a WebSocket subprotocol) ── */
   bridgeToken: () => secureInvoke('bridge-token'),
+
+  /* ── App icon variant (window, tray, macOS dock) ────────────── */
+  appIcon: {
+    get: () => secureInvoke('app-icon-get'),
+    set: (id) => secureInvoke('app-icon-set', id),
+  },
+
+  /* ── App lock: Touch ID on macOS ─────────────────────────────── */
+  appLock: {
+    touchIdAvailable: () => secureInvoke('app-lock-touchid-available'),
+    touchId: () => secureInvoke('app-lock-touchid'),
+  },
 
   /* ── Tray actions listener ──────────────────────────────────── */
   onTrayAction: (callback) => secureOn('tray-action', callback),

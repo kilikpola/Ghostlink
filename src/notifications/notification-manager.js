@@ -15,7 +15,6 @@
 
   const THROTTLE_MIN_INTERVAL_MS = 5000;
   const ANTI_SPAM_COOLDOWN_MS = 10000;
-  const MAX_TITLE_LENGTH = 200;
 
   class NotificationManager {
     constructor(eventBus) {
@@ -437,7 +436,7 @@
 
       this._destroyed = true;
 
-      for (const [key, data] of this._shownNotifications.entries()) {
+      for (const data of this._shownNotifications.values()) {
         if (data && data.notification && data.notification.close) {
           data.notification.close();
         }

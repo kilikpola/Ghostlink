@@ -40,8 +40,8 @@ function assertEqual(actual, expected, message) {
   }
 }
 
-const tempCachePath = path.join(__dirname, 'data', 'temp-enc-cache.json');
-const tempNoncePath = path.join(__dirname, 'data', 'temp-enc-nonce.json');
+const tempCachePath = path.join(process.env.GMP_DATA_DIR, 'temp-enc-cache.json');
+const tempNoncePath = path.join(process.env.GMP_DATA_DIR, 'temp-enc-nonce.json');
 
 function cleanTempFiles() {
   if (fs.existsSync(tempCachePath)) {

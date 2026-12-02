@@ -26,7 +26,7 @@ function assertEqual(actual, expected, message) {
 }
 
 const SEED = 'peer cache merge seed';
-const cachePath = path.join(__dirname, 'data', 'temp-merge-peer-cache.json');
+const cachePath = path.join(process.env.GMP_DATA_DIR, 'temp-merge-peer-cache.json');
 const keyFor = (seed) => crypto.pbkdf2Sync(seed, 'ghostlink-peer-cache-v1', 100000, 32, 'sha256');
 
 const idA = 'a'.repeat(128);
@@ -89,7 +89,7 @@ function testConflictResolution() {
   seeded.cache.push({
     nodeId: idA,
     address: '10.0.0.9',
-    port: 9999,
+    port: 9999, // port-literal: a cached sighting's port field, never bound
     firstSeen: now - 900_000,     // the earlier first contact
     lastSeen: now - 60_000,       // the older sighting
     connectionCount: 3,

@@ -36,6 +36,7 @@ import { Forwarder } from './forwarder.js';
 import { PeerCache } from './peer-cache.js';
 import { PeerExchangeManager } from './peer-exchange.js';
 import { BootstrapManager } from './bootstrap.js';
+import { HostLinkKeeper } from './host-link-keeper.js';
 import { NetworkHealthMonitor } from './network-health.js';
 import { KeyRotationManager } from './key-rotation.js';
 import { ReputationManager } from './peer-reputation.js';
@@ -336,6 +337,14 @@ class GMPNode extends EventEmitter {
       lanAny: cfg.GMP_LAN_BOOTSTRAP_ANY,
       healthFile: inDataDir('public-peer-health.json'),
       rebootstrapBackoffInitialMs: cfg.GMP_REBOOTSTRAP_BACKOFF_INITIAL_MS,
+    });
+    // M6-1c-fix-3a: a listed bootstrap host keeps its links to the other
+    // listed hosts, whatever minPeers says. Started in listen().
+    this.hostLinks = new HostLinkKeeper(this, {
+      intervalMs: cfg.GMP_HOST_LINK_INTERVAL_MS ?? 60000,
+      maxBackoffMs: cfg.GMP_HOST_LINK_MAX_BACKOFF_MS ?? 900000,
+      dialTimeoutMs: cfg.GMP_BOOTSTRAP_DIAL_TIMEOUT_MS,
+      publicPeersPath: () => (this.bootstrap ? this.bootstrap.publicPeersPath : publicPeersPath) || null,
     });
     // A directory of peers on this subnet, so a Ghost Address still resolves
     // when there is no public peer to flood announcements through. Built in
@@ -926,6 +935,8 @@ class GMPNode extends EventEmitter {
       // never hold up or fail listen().
       this.lanDiscovery.start().catch(() => {});
     }
+    // M6-1c-fix-3a: only a node listed as a bootstrap host acts on this; see host-link-keeper.ts.
+    if (this.hostLinks) this.hostLinks.start();
     return { port: this.port };
   }
 
@@ -1585,6 +1596,9 @@ class GMPNode extends EventEmitter {
     }
     if (this.bootstrap) {
       this.bootstrap.close();
+    }
+    if (this.hostLinks) {
+      this.hostLinks.stop();
     }
     if (this.healthMonitor) {
       this.healthMonitor.close();

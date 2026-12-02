@@ -188,77 +188,6 @@
     return result;
   }
 
-  function parseCodeBlock(lines, indent) {
-    if (!lines || !Array.isArray(lines)) {
-      return '';
-    }
-
-    var codeLines = [];
-    var inCodeBlock = false;
-
-    for (var i = 0; i < lines.length; i++) {
-      var line = lines[i];
-
-      var codeStartRegex = new RegExp('^(\\s*)```');
-      var codeStartMatch = line.match(codeStartRegex);
-
-      if (codeStartMatch) {
-        if (inCodeBlock) {
-          inCodeBlock = false;
-          continue;
-        } else {
-          inCodeBlock = true;
-          continue;
-        }
-      }
-
-      if (inCodeBlock) {
-        var lineIndent = line.match(/^(\s*)/)[1].length;
-        if (lineIndent >= indent) {
-          codeLines.push(line.substring(indent));
-        } else {
-          codeLines.push(line);
-        }
-      }
-    }
-
-    return codeLines.join('\n');
-  }
-
-  function parseBlockquote(lines) {
-    if (!lines || !Array.isArray(lines)) {
-      return [];
-    }
-
-    var quoteLines = [];
-    var currentIndent = -1;
-
-    for (var i = 0; i < lines.length; i++) {
-      var line = lines[i];
-      var blockquoteRegex = /^(\s*)>\s*(.*)$/;
-      var match = line.match(blockquoteRegex);
-
-      if (!match) {
-        break;
-      }
-
-      var indent = match[1].length;
-      var content = match[2];
-
-      if (currentIndent === -1) {
-        currentIndent = indent;
-      }
-
-      if (indent < currentIndent) {
-        break;
-      }
-
-      quoteLines.push(content);
-    }
-
-    return quoteLines;
-  }
-
   function parseHeading(line, options) {
     if (typeof line !== 'string') {
       return null;
@@ -303,44 +232,6 @@
     }
 
     return false;
-  }
-
-  function parseUnorderedList(line) {
-    if (typeof line !== 'string') {
-      return null;
-    }
-
-    var listRegex = /^(\s*)([-*+])\s+(.+)$/;
-    var match = line.match(listRegex);
-
-    if (!match) {
-      return null;
-    }
-
-    return {
-      indent: match[1].length,
-      marker: match[2],
-      content: match[3]
-    };
-  }
-
-  function parseOrderedList(line) {
-    if (typeof line !== 'string') {
-      return null;
-    }
-
-    var orderedListRegex = /^(\s*)(\d+)\.\s+(.+)$/;
-    var match = line.match(orderedListRegex);
-
-    if (!match) {
-      return null;
-    }
-
-    return {
-      indent: match[1].length,
-      number: parseInt(match[2], 10),
-      content: match[3]
-    };
   }
 
   function parseParagraph(lines) {

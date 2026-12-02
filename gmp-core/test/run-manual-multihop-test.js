@@ -70,9 +70,9 @@ async function main() {
 
   // ── Step 1: Boot 3 real nodes ──────────────────────────────────
   console.log('[1/7] Booting three GMP nodes on localhost…');
-  const nodeA = createGMPNode({ port: 49750 });
-  const nodeB = createGMPNode({ port: 49751 });
-  const nodeC = createGMPNode({ port: 49752 });
+  const nodeA = createGMPNode({ port: 0 });
+  const nodeB = createGMPNode({ port: 0 });
+  const nodeC = createGMPNode({ port: 0 });
 
   await nodeA.loadIdentity('manual-test-node-A-identity-phrase');
   await nodeB.loadIdentity('manual-test-node-B-relay-identity');
@@ -82,9 +82,9 @@ async function main() {
   await nodeB.listen();
   await nodeC.listen();
 
-  console.log(`      Node A  ${shortId(nodeA.identity.nodeIdHex)}  port 49750`);
-  console.log(`      Node B  ${shortId(nodeB.identity.nodeIdHex)}  port 49751  (RELAY)`);
-  console.log(`      Node C  ${shortId(nodeC.identity.nodeIdHex)}  port 49752`);
+  console.log(`      Node A  ${shortId(nodeA.identity.nodeIdHex)}  port nodeA.port`);
+  console.log(`      Node B  ${shortId(nodeB.identity.nodeIdHex)}  port nodeB.port  (RELAY)`);
+  console.log(`      Node C  ${shortId(nodeC.identity.nodeIdHex)}  port nodeC.port`);
 
   // Attach global error handlers so nothing crashes silently
   for (const [name, n] of [['A', nodeA], ['B', nodeB], ['C', nodeC]]) {
@@ -94,8 +94,8 @@ async function main() {
   // ── Step 2: Establish physical links ───────────────────────────
   console.log(`\n[2/7] Establishing physical links:  A ←→ B  and  B ←→ C …`);
 
-  await nodeA.dial('127.0.0.1', 49751);  // A → B
-  await nodeB.dial('127.0.0.1', 49752);  // B → C
+  await nodeA.dial('127.0.0.1', nodeB.port);  // A → B
+  await nodeB.dial('127.0.0.1', nodeC.port);  // B → C
 
   console.log('      A ←→ B  ✓ connected');
   console.log('      B ←→ C  ✓ connected');

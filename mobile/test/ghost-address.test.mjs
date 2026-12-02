@@ -6,7 +6,7 @@
  */
 import {webcrypto} from 'crypto';
 import fs from 'fs';
-import {FIXTURE_B} from '../../test/helpers/fixture-phrases.mjs';
+import {FIXTURE_A, FIXTURE_B} from '../../test/helpers/fixture-phrases.mjs';
 Object.defineProperty(globalThis, 'crypto', {value: webcrypto, configurable: true, writable: true});
 
 let pass = 0, fail = 0;
@@ -94,7 +94,10 @@ console.log('\n[3] Same phrase → same address as the desktop/web client');
 
 console.log('\n[4] The address is stable and phrase-specific');
 {
-  const words = generateSeedPhrase();
+  // Fixed fixtures, not generateSeedPhrase(): with a random phrase the leak
+  // check below failed now and then by chance (a 4-letter word inside the
+  // 9-character address), and the && chain then skipped every later suite.
+  const words = [...FIXTURE_A];
   const a = await CryptoEngine.deriveGhostIdentity(words);
   const b = await CryptoEngine.deriveGhostIdentity([...words]);
   ok('same phrase derives the same address twice', a.ghostAddress === b.ghostAddress);
@@ -102,6 +105,8 @@ console.log('\n[4] The address is stable and phrase-specific');
   ok('a different phrase gives a different address', other.ghostAddress !== a.ghostAddress);
   ok('round-trips through normalisation', mobileGA.normalizeGhostAddress(a.ghostAddress) === a.ghostAddress);
   ok('address does not leak the phrase', !words.some(w => w.length > 3 && a.ghostAddress.includes(w.toUpperCase())));
+  const bAddr = (await CryptoEngine.deriveGhostIdentity([...FIXTURE_B])).ghostAddress;
+  ok('nor does a second fixture\'s', ![...FIXTURE_B].some(w => w.length > 3 && bAddr.includes(w.toUpperCase())));
 }
 
 for (const f of [gaPath, cryptoPath]) fs.unlinkSync(f);

@@ -42,10 +42,10 @@ class Client {
 
 async function run() {
   console.log('\n=== item 1e: contact pin decided in MAIN, over the real bridge channel ===');
-  const BRIDGE_PORT = 3211;
   const manager = new GMPNodeManager({ seedPhrase: 'bridge pin test manager seed phrase one', GMP_PORT: 0, disableBootstrap: true, dataDir: tmp('mgr') });
   await manager.start();
-  const bridge = await startBridge(manager, BRIDGE_PORT, '127.0.0.1', { allowTokenless: true });
+  const bridge = await startBridge(manager, 0, '127.0.0.1', { allowTokenless: true });
+  const BRIDGE_PORT = bridge.port; // OS-chosen (H3)
 
   // Capture the main-process mismatch log (family 5).
   const lines = [];

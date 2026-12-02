@@ -22,7 +22,7 @@ import { fileURLToPath } from 'url';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const N = Number(process.argv[2]) || 20;
 const logOut = process.argv.includes('--log') ? process.argv[process.argv.indexOf('--log') + 1] : null;
-const HOST = 'hayabusa.proxy.rlwy.net', PORT = 58516;
+const HOST = 'hayabusa.proxy.rlwy.net', PORT = 58516; // port-literal: the live public peer's address, dialled, never bound
 const pinned = JSON.parse(fs.readFileSync(path.join(here, '..', 'data', 'public-peers.json'), 'utf8')).find((p) => p.address === HOST && p.port === PORT);
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'l1-links-'));
 const peersFile = path.join(tmp, 'public-peers.json');

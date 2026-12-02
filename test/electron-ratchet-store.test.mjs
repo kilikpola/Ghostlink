@@ -36,7 +36,7 @@ const secretCall = (env, ...args) => spawnSync('dbus-send', ['--session', '--pri
 
 /** From the page: ask the host node's bridge how ratchet sessions are kept. */
 const RATCHET_STATUS = `window.ghostlink.bridgeToken().then((t) => new Promise((resolve) => {
-  const ws = new WebSocket('ws://127.0.0.1:3002', [t]);
+  const ws = new WebSocket('ws://127.0.0.1:3002', [t]); // port-literal: the packaged app's own bridge port; the desktop test drives the real app and refuses to run while the port is busy
   const timer = setTimeout(() => resolve({ error: 'timeout' }), 8000);
   ws.onopen = () => ws.send(JSON.stringify({ type: 'ratchet-status', requestId: 'r7' }));
   ws.onmessage = (e) => { const m = JSON.parse(e.data); if (m.type === 'ratchet-status' || (m.type === 'error' && m.requestId === 'r7')) { clearTimeout(timer); ws.close(); resolve(m); } };

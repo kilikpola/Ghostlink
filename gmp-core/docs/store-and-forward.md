@@ -39,7 +39,7 @@ your mailbox**, which takes the third party out entirely.
 | Poll | recipient, fresh throwaway hop identity per poll | source IP, time, exactly 4 entries `{ bucket, since }` |
 | Fetch | host → recipient | the blobs in those buckets deposited after each cursor (≤ 256) |
 | Receipt | recipient, at its **next** poll | a deposit like any other: source IP, time, bucket, 4 KiB |
-| Receipt read | sender's poll of its own mailbox | nothing new → sender shows **delivered** |
+| Receipt read | sender's poll of its own mailbox | nothing new → sender shows **picked up** (state `delivered`) |
 
 - **No delete (GM-N2b-1).** Nothing a client says removes a blob or tells the
   host what it read. Blobs leave only by TTL (7 days, hard delete) and by LRU
@@ -49,7 +49,7 @@ your mailbox**, which takes the third party out entirely.
   that secret into the *sender-direction* bucket on the sender's mailbox, at
   its next poll (not in the session that fetched the message). To the host it
   is a 4 KiB blob with the same STORE_REQUEST fields as any message. The
-  sender shows **delivered** only when it opens that receipt, authenticated by
+  sender shows **picked up** (state `delivered`) only when it opens that receipt, authenticated by
   the pair's channel tag. No timer anywhere in this path sets a state.
 - **Buckets are fixed (GM-N2c-1).** `bucket = top bits of HKDF(sharedSecret,
   "gmp-sf-bucket-v1" || recipient NodeID)` — no epoch term, stable for the

@@ -186,7 +186,7 @@ function ChatItemImpl({item, theme, rowHeight, onPress, onPin, onMute, onDelete}
             accessibilityActions={accessibilityActions}
             onAccessibilityAction={onAccessibilityAction}
             activeOpacity={0.7}>
-            <PeerAvatar name={item.name} size={48} online={item.online} />
+            <PeerAvatar name={item.name} size={54} online={item.online} />
 
             {/* Content */}
             <View style={styles.chatContent}>
@@ -228,6 +228,8 @@ function ChatItemImpl({item, theme, rowHeight, onPress, onPin, onMute, onDelete}
               </View>
             </View>
           </TouchableOpacity>
+          {/* Telegram's row divider: starts where the name does. */}
+          <View pointerEvents="none" style={[styles.rowDivider, {backgroundColor: theme.border}]} />
         </Animated.View>
       </GestureDetector>
     </View>
@@ -520,7 +522,7 @@ export default function ChatListScreen({navigation}) {
             that started at 'connected' and that nothing ever changed. There
             is no app-wide connection to report; each conversation shows its
             own transport in its header instead. */}
-        <View style={[styles.header, {paddingTop: insets.top + 8, borderBottomColor: theme.border}]}>
+        <View style={[styles.header, {paddingTop: insets.top + 8, borderBottomColor: theme.border, backgroundColor: theme.bgSecondary}]}>
           <Text style={[styles.headerTitle, {color: theme.text}]} accessibilityRole="header">
             Chats
           </Text>
@@ -549,7 +551,7 @@ export default function ChatListScreen({navigation}) {
         )}
 
         {/* ===== SEARCH BAR ===== */}
-        <View style={[styles.searchContainer, {backgroundColor: theme.bgSecondary, borderColor: theme.border}]}>
+        <View style={[styles.searchContainer, {backgroundColor: theme.bgTertiary}]}>
           <Icon name="search" size={18} color={theme.textMuted} style={styles.searchIcon} />
           <TextInput
             style={[styles.searchInput, {color: theme.text}]}
@@ -795,8 +797,8 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   headerTitle: {
-    fontSize: 30,
-    fontWeight: '700',
+    fontSize: 22,
+    fontWeight: '600',
   },
   headerBtn: {
     width: 44,
@@ -812,9 +814,8 @@ const styles = StyleSheet.create({
     marginHorizontal: 16,
     marginTop: 12,
     marginBottom: 8,
-    borderWidth: 1,
-    borderRadius: 12,
-    paddingLeft: 12,
+    borderRadius: 22,
+    paddingLeft: 14,
     minHeight: 44,
   },
   searchIcon: {
@@ -865,8 +866,15 @@ const styles = StyleSheet.create({
   chatItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 16,
+    paddingHorizontal: 12,
     gap: 12,
+  },
+  rowDivider: {
+    position: 'absolute',
+    left: 78,
+    right: 0,
+    bottom: 0,
+    height: StyleSheet.hairlineWidth,
   },
 
   // Chat content

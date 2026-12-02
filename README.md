@@ -82,7 +82,7 @@ Single HTML file with React 18 + Babel transpilation. No build step needed.
 - Responsive layouts: mobile, tablet, desktop
 - Drag-and-drop encrypted file upload
 - Emoji picker (30 curated emojis)
-- Self-destruct messages (30s / 60s / 5min)
+- Self-destruct messages (30s / 60s / 5min) — both apps delete the message when the timer runs out; the recipient's app carries it out, so a modified app or a screenshot can keep a copy
 - Reply threading and pinned messages
 - Hash-chain explorer (view SHA-256 chain per conversation)
 - QR code invite generation (pure SVG, Reed-Solomon error correction)
@@ -98,7 +98,6 @@ Single HTML file with React 18 + Babel transpilation. No build step needed.
 |`preload.js` |Secure contextBridge API (`window.ghostlink`)                     |
 |`titlebar.js`|Custom frameless title bar (38px, draggable)                      |
 |`tray.js`    |System tray icon, badge count, flash on messages                  |
-|`updater.js` |Auto-updates via GitHub Releases                                  |
 
 **Desktop-specific features:**
 
@@ -457,8 +456,7 @@ Ghostlink/
 │       ├── main.js         # Window management, IPC, GMP node, deep links, CSP
 │       ├── preload.js      # Secure contextBridge (window.ghostlink)
 │       ├── titlebar.js     # Custom frameless title bar
-│       ├── tray.js         # System tray
-│       └── updater.js      # Auto-update
+│       └── tray.js         # System tray
 │
 ├── mobile/                 # React Native app
 │   ├── App.js

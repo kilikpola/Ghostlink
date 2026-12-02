@@ -307,7 +307,7 @@ async function testTcpAbort() {
   node.on('error', () => {});
   nodes.push(node);
   await node.loadIdentity('ladder tcp abort');
-  node.bootstrap.publicPeersPath = peersFile(['10.255.255.1', '10.255.255.2', '10.255.255.3'].map((address, i) => ({ address, port: 49500, nodeId: String(i + 1).repeat(128) })));
+  node.bootstrap.publicPeersPath = peersFile(['10.255.255.1', '10.255.255.2', '10.255.255.3'].map((address, i) => ({ address, port: 49500, nodeId: String(i + 1).repeat(128) }))); // port-literal: peer-list entries for unroutable test addresses, never bound
   const r = await ladder(node);
   assert(!r.ok && r.ms < 1500, `three unroutable TCP hosts with a 500 ms public budget: step 5 after ${r.ms} ms (not the OS connect timeout)`);
 }

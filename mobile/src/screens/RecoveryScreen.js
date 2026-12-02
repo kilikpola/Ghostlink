@@ -101,7 +101,7 @@ export default function RecoveryScreen({navigation}) {
   const [shamirStatus, setShamirStatus] = useState(null); // null | 'combining' | 'success' | 'fail'
 
   // Peer state for P2P distribution
-  const [connectedPeers, setConnectedPeers] = useState([]);
+  const [connectedPeers] = useState([]);
   const [showPeerPicker, setShowPeerPicker] = useState(false);
   const [pendingFragment, setPendingFragment] = useState(null);
 

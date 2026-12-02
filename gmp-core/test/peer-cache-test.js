@@ -37,7 +37,7 @@ function assertEqual(actual, expected, message) {
   }
 }
 
-const tempCachePath = path.join(__dirname, 'data', 'temp-peer-cache-file.json');
+const tempCachePath = path.join(process.env.GMP_DATA_DIR, 'temp-peer-cache-file.json');
 
 function cleanTempCache() {
   if (fs.existsSync(tempCachePath)) {

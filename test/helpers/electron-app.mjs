@@ -199,7 +199,7 @@ export async function firstRun(cdp) {
 
 export function untokenedProbe() {
   return new Promise((r) => {
-    const ws = new WebSocket('ws://127.0.0.1:3002', { headers: { Origin: 'file://' } });
+    const ws = new WebSocket('ws://127.0.0.1:3002', { headers: { Origin: 'file://' } }); // port-literal: the packaged app's own bridge port; the desktop test drives the real app and refuses to run while the port is busy
     ws.on('open', () => { ws.close(); r('open'); });
     ws.on('unexpected-response', (_q, res) => r(res.statusCode));
     ws.on('error', () => r('error'));

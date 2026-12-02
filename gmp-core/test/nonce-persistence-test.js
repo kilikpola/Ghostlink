@@ -16,7 +16,8 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 
-const TEST_STATE_FILE = '/tmp/gmp-nonce-test-state.json';
+// Per process (H3): a fixed /tmp file collided when two runs overlapped.
+const TEST_STATE_FILE = path.join(process.env.GMP_DATA_DIR, 'gmp-nonce-test-state.json');
 const TEST_SEED = 'test seed for nonce persistence';
 
 let testsRun = 0;
@@ -357,7 +358,7 @@ async function testNodeWiring() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gmp-wiring-'));
 
   const node = createGMPNode({
-    port: 49943,
+    port: 0,
     peerCachePath: path.join(dir, 'peers.json'),
     nonceStorePath: path.join(dir, 'nonce.json'),
     disableBootstrap: true,

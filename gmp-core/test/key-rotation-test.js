@@ -42,9 +42,9 @@ async function delay(ms) {
   return new Promise(resolve => setTimeout(resolve, ms));
 }
 
-const tempCacheAPath = path.join(__dirname, 'data', 'temp-rot-cache-A.json');
-const tempCacheBPath = path.join(__dirname, 'data', 'temp-rot-cache-B.json');
-const tempCacheCPath = path.join(__dirname, 'data', 'temp-rot-cache-C.json');
+const tempCacheAPath = path.join(process.env.GMP_DATA_DIR, 'temp-rot-cache-A.json');
+const tempCacheBPath = path.join(process.env.GMP_DATA_DIR, 'temp-rot-cache-B.json');
+const tempCacheCPath = path.join(process.env.GMP_DATA_DIR, 'temp-rot-cache-C.json');
 
 function cleanTempFiles() {
   for (const f of [tempCacheAPath, tempCacheBPath, tempCacheCPath]) {

@@ -259,35 +259,39 @@ test('FT1 global byte quota: two peers at their quota fill it; one more byte fro
   refusedAndLogged(r, 'w', 'a', 'one byte over the global quota');
 });
 
+// Timers: 600 ms in these tests, with 4x margins (H3: 150 ms timers against
+// 100 ms gaps were flaky under load).
+const T = { firstChunkTimeoutMs: 600, idleTimeoutMs: 600 };
+
 test('FT1 a header with no data is freed after the first-chunk timeout, logged and reported', async () => {
-  const r = await receiver({ firstChunkTimeoutMs: 150, idleTimeoutMs: 150, transferLifetimeMs: 5000 });
+  const r = await receiver({ ...T, transferLifetimeMs: 10000 });
   await r.meta('p', 's', 100);
-  await sleep(75);
-  assert.ok(r.open('p', 's'), 'control: still open before the timeout');
-  await sleep(250);
+  await sleep(150);
+  assert.ok(r.open('p', 's'), 'control: still open well before the timeout');
+  await sleep(1000);
   refusedAndLogged(r, 'p', 's', 'first-chunk timeout');
 });
 
 test('FT1 a stalled transfer is freed after the idle timeout; chunks within it keep it open', async () => {
   const keyHex = 'cd'.repeat(32);
-  const r = await receiver({ firstChunkTimeoutMs: 150, idleTimeoutMs: 150, transferLifetimeMs: 5000 });
-  await r.meta('p', 's', 3 * 65536, keyHex);
-  for (let i = 0; i < 2; i++) { await sleep(100); await r.ft._handleFileChunk('p', await chunkFrame(keyHex, 's', i, new Uint8Array(65536))); }
-  assert.ok(r.open('p', 's'), 'control: 200 ms in, chunks every 100 ms kept a 150 ms idle timer from firing');
-  await sleep(300);
+  const r = await receiver({ ...T, transferLifetimeMs: 10000 });
+  await r.meta('p', 's', 6 * 65536, keyHex);
+  for (let i = 0; i < 5; i++) { await sleep(150); await r.ft._handleFileChunk('p', await chunkFrame(keyHex, 's', i, new Uint8Array(65536))); }
+  assert.ok(r.open('p', 's'), 'control: 750 ms in, chunks every 150 ms kept a 600 ms idle timer from firing');
+  await sleep(1200);
   refusedAndLogged(r, 'p', 's', 'idle timeout');
   assert.ok(/stalled/.test(r.refusedTo('p', 's').reason), `reason names the stall (${r.refusedTo('p', 's').reason})`);
 });
 
 test('FT1 a transfer that never finishes is freed at its absolute lifetime', async () => {
   const keyHex = 'ef'.repeat(32);
-  const r = await receiver({ firstChunkTimeoutMs: 150, idleTimeoutMs: 150, transferLifetimeMs: 500 });
+  const r = await receiver({ ...T, transferLifetimeMs: 1500 });
   await r.meta('p', 'l', 40 * 65536, keyHex);
   let i = 0;
   const t0 = Date.now();
-  while (Date.now() - t0 < 400) { await sleep(60); await r.ft._handleFileChunk('p', await chunkFrame(keyHex, 'l', i++, new Uint8Array(1024 * 64))); }
-  assert.ok(r.open('p', 'l'), 'control: 400 ms in (past the idle timeout), still open while chunks keep coming');
-  while (Date.now() - t0 < 700) { await sleep(60); await r.ft._handleFileChunk('p', await chunkFrame(keyHex, 'l', i++, new Uint8Array(1024 * 64))); }
+  while (Date.now() - t0 < 900) { await sleep(150); await r.ft._handleFileChunk('p', await chunkFrame(keyHex, 'l', i++, new Uint8Array(1024 * 64))); }
+  assert.ok(r.open('p', 'l'), 'control: 900 ms in (past the idle timeout), still open while chunks keep coming');
+  while (Date.now() - t0 < 2400) { await sleep(150); await r.ft._handleFileChunk('p', await chunkFrame(keyHex, 'l', i++, new Uint8Array(1024 * 64))); }
   refusedAndLogged(r, 'p', 'l', 'absolute lifetime');
   assert.ok(/lifetime/.test(r.refusedTo('p', 'l').reason));
 });

@@ -41,9 +41,9 @@ async function delay(ms) {
   return new Promise(resolve => setTimeout(resolve, ms));
 }
 
-const tempCacheAPath = path.join(__dirname, 'data', 'temp-rep-cache-A.json');
-const tempCacheBPath = path.join(__dirname, 'data', 'temp-rep-cache-B.json');
-const tempCacheCPath = path.join(__dirname, 'data', 'temp-rep-cache-C.json');
+const tempCacheAPath = path.join(process.env.GMP_DATA_DIR, 'temp-rep-cache-A.json');
+const tempCacheBPath = path.join(process.env.GMP_DATA_DIR, 'temp-rep-cache-B.json');
+const tempCacheCPath = path.join(process.env.GMP_DATA_DIR, 'temp-rep-cache-C.json');
 
 function cleanTempFiles() {
   for (const f of [tempCacheAPath, tempCacheBPath, tempCacheCPath]) {
@@ -90,7 +90,7 @@ async function runTests() {
 async function testScoreDecayAndRecovery() {
   console.log('\n=== Test 1: Score Decay and Recovery ===');
 
-  const nodeA = createGMPNode({ port: 49960, peerCachePath: tempCacheAPath, disableBootstrap: true });
+  const nodeA = createGMPNode({ port: 0, peerCachePath: tempCacheAPath, disableBootstrap: true });
   await nodeA.loadIdentity('rep A');
 
   const peerIdHex = 'a'.repeat(64);
@@ -113,8 +113,8 @@ async function testLinkTeardownOnBan() {
   console.log('\n=== Test 2: Active Link Teardown on Ban ===');
   cleanTempFiles();
 
-  const nodeA = createGMPNode({ port: 49962, peerCachePath: tempCacheAPath, disableBootstrap: true });
-  const nodeB = createGMPNode({ port: 49963, peerCachePath: tempCacheBPath, disableBootstrap: true });
+  const nodeA = createGMPNode({ port: 0, peerCachePath: tempCacheAPath, disableBootstrap: true });
+  const nodeB = createGMPNode({ port: 0, peerCachePath: tempCacheBPath, disableBootstrap: true });
 
   await nodeA.loadIdentity('rep A 2');
   await nodeB.loadIdentity('rep B 2');
@@ -123,7 +123,7 @@ async function testLinkTeardownOnBan() {
   await nodeB.listen();
 
   // Connect A and B
-  const { link } = await nodeA.dial('127.0.0.1', 49963);
+  const { link } = await nodeA.dial('127.0.0.1', nodeB.port);
   await delay(200);
 
   assertEqual(link.state, 'connected', "Nodes connected successfully");
@@ -143,8 +143,8 @@ async function testBanListBlocking() {
   console.log('\n=== Test 3: Ban List Blocking (Incoming & Outgoing) ===');
   cleanTempFiles();
 
-  const nodeA = createGMPNode({ port: 49964, peerCachePath: tempCacheAPath, disableBootstrap: true });
-  const nodeB = createGMPNode({ port: 49965, peerCachePath: tempCacheBPath, disableBootstrap: true });
+  const nodeA = createGMPNode({ port: 0, peerCachePath: tempCacheAPath, disableBootstrap: true });
+  const nodeB = createGMPNode({ port: 0, peerCachePath: tempCacheBPath, disableBootstrap: true });
 
   await nodeA.loadIdentity('rep A 3');
   await nodeB.loadIdentity('rep B 3');
@@ -158,21 +158,21 @@ async function testBanListBlocking() {
   // Outgoing dial from A to B, naming B's NodeID, throws before connecting
   let dialError = null;
   try {
-    await nodeA.dial('127.0.0.1', 49965, { nodeId: nodeB.identity.nodeIdHex });
+    await nodeA.dial('127.0.0.1', nodeB.port, { nodeId: nodeB.identity.nodeIdHex });
   } catch (e) {
     dialError = e;
   }
   assert(dialError !== null && /banned/.test(dialError.message), "Outgoing dial to a banned NodeID throws error");
 
   // Without the NodeID, A learns it in the handshake and refuses there
-  try { await nodeA.dial('127.0.0.1', 49965); } catch (e) { /* refused in the handshake */ }
+  try { await nodeA.dial('127.0.0.1', nodeB.port); } catch (e) { /* refused in the handshake */ }
   await delay(200);
   assert(!nodeA.getLinkByNodeId(nodeB.identity.nodeIdHex), "Outgoing dial to the banned peer's address is refused once its NodeID is known");
 
   // Incoming dial from B to A should connect socket but get immediately closed at TCP listen or HELLO handler
   let bDialSuccess = true;
   try {
-    await nodeB.dial('127.0.0.1', 49964);
+    await nodeB.dial('127.0.0.1', nodeA.port);
   } catch (e) {
     bDialSuccess = false;
   }
@@ -181,11 +181,11 @@ async function testBanListBlocking() {
   assertEqual(bDialSuccess, false, "Incoming dial from banned peer was rejected");
 
   // Control (D2): another peer at the same address (127.0.0.1) is not refused
-  const nodeC = createGMPNode({ port: 49969, peerCachePath: tempCacheCPath, disableBootstrap: true });
+  const nodeC = createGMPNode({ port: 0, peerCachePath: tempCacheCPath, disableBootstrap: true });
   await nodeC.loadIdentity('rep C 3');
   await nodeC.listen();
   let cErr = null;
-  try { await nodeC.dial('127.0.0.1', 49964); } catch (e) { cErr = e; }
+  try { await nodeC.dial('127.0.0.1', nodeA.port); } catch (e) { cErr = e; }
   await delay(200);
   assert(cErr === null && nodeA.getLinkByNodeId(nodeC.identity.nodeIdHex)?.state === 'connected', "A different peer from the banned peer's address connects");
 
@@ -199,9 +199,9 @@ async function testRelayingForBannedNodeDropped() {
   cleanTempFiles();
 
   // Topology: A - B - C
-  const nodeA = createGMPNode({ port: 49966, peerCachePath: tempCacheAPath, disableBootstrap: true });
-  const nodeB = createGMPNode({ port: 49967, peerCachePath: tempCacheBPath, disableBootstrap: true });
-  const nodeC = createGMPNode({ port: 49968, peerCachePath: tempCacheCPath, disableBootstrap: true });
+  const nodeA = createGMPNode({ port: 0, peerCachePath: tempCacheAPath, disableBootstrap: true });
+  const nodeB = createGMPNode({ port: 0, peerCachePath: tempCacheBPath, disableBootstrap: true });
+  const nodeC = createGMPNode({ port: 0, peerCachePath: tempCacheCPath, disableBootstrap: true });
 
   await nodeA.loadIdentity('rep A 4');
   await nodeB.loadIdentity('rep B 4');
@@ -212,8 +212,8 @@ async function testRelayingForBannedNodeDropped() {
   await nodeC.listen();
 
   // Connect A to B, B to C
-  await nodeA.dial('127.0.0.1', 49967);
-  await nodeB.dial('127.0.0.1', 49968);
+  await nodeA.dial('127.0.0.1', nodeB.port);
+  await nodeB.dial('127.0.0.1', nodeC.port);
   await delay(300);
 
   // Set up route on A to C via B

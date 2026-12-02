@@ -250,15 +250,19 @@ const pruneSkipped = (s: RatchetState, now: number): void => {
 // ── encrypt ──────────────────────────────────────────────────────────────
 export function encrypt(
   state: RatchetState, plaintext: Uint8Array, deps: RatchetDeps,
-  opts: { observe?: Observe; initial?: { ek: Uint8Array; sentAt: number } } = {},
+  opts: {
+    observe?: Observe; initial?: { ek: Uint8Array; sentAt: number };
+    /** R9: resend under a new session with the SAME messageId, so the receiver's dedup recognises it. A new key and nonce either way. */
+    messageId?: Uint8Array;
+  } = {},
 ): { state: RatchetState; message: Uint8Array; messageId: string } {
   if (!state.CKs) throw new Error('ratchet: no sending chain yet (the receiving side sends after its first message arrives)');
   if (!(plaintext instanceof Uint8Array)) throw new Error('ratchet: plaintext is bytes');
   if (state.Ns >= 0xffffffff) throw new Error('ratchet: sending chain exhausted');
   const s = clone(state);
   const step = kdfCk(unhex(state.CKs));
-  const messageId = deps.rng(16);
-  if (!(messageId instanceof Uint8Array) || messageId.length !== 16) throw new Error('ratchet: rng must return 16 bytes');
+  const messageId = opts.messageId ? Uint8Array.from(opts.messageId) : deps.rng(16);
+  if (!(messageId instanceof Uint8Array) || messageId.length !== 16) throw new Error('ratchet: a messageId is 16 bytes (rng or opts.messageId)');
   const header: Header = {
     version: RATCHET_VERSION, kind: opts.initial ? KIND_INITIAL : KIND_RATCHET, messageId,
     ek: opts.initial?.ek, sentAt: opts.initial?.sentAt, dh: unhex(s.dhSelf.pub), pn: s.PN, n: s.Ns,

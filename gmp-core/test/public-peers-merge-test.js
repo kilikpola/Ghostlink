@@ -23,7 +23,7 @@ const shipped = path.join(core, 'data', 'public-peers.json');
 const RAILWAY = '562c487c1a10a649179dd7b131527344c9f6bd65e7ebc800b6570dd496371f65b25aec43d1d1eb3937de2bf74e3ce45f7777e6375561f26ec26215f31301ea3a';
 const REVOKED = '52ab56117354cf7d7f12b8f2de7a428f50462f2146a9cf6c246b21b8c67f7ff357192573bd7944236472b49617edb4e4bff5e7aa8e8eeec1938235caf66afe59';
 const id = (c) => c.repeat(128);
-const entry = (nodeId, address, extra = {}) => ({ address, port: 49500, tls: false, nodeId, roles: ['bootstrap'], operator: '', provider: 'test', addedAt: 1, ...extra });
+const entry = (nodeId, address, extra = {}) => ({ address, port: 49500, tls: false, nodeId, roles: ['bootstrap'], operator: '', provider: 'test', addedAt: 1, ...extra }); // port-literal: public-peer list entries (data), never bound
 
 console.log('\n=== 1. the shipped list is committed and carries no secret ===');
 {

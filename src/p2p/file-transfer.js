@@ -16,6 +16,16 @@
  * Either side may end a transfer early: the receiver with file-refused, the
  * sender with file-cancel. The sender reports 'sent' only on the complete ack.
  *
+ * Resume (E4), used only when both sides say so — the sender's file-meta and
+ * the receiver's accepted ack both carry resume: true:
+ *   link drops  -> receiver keeps what it has for resumeGraceMs (idle timer
+ *                  off); sender reports 'paused' and waits for the peer
+ *   peer back   -> sender: file-resume; receiver: file-ack {stage: 'resume',
+ *                  received: N} where N chunks from the start are held
+ *   sender continues from chunk N (already-held later chunks are ignored as
+ *   duplicates). Unknown or closed transfer -> file-refused, and the sender
+ *   fails with that reason. Old builds never see a resume.
+ *
  * @module file-transfer
  */
 
@@ -57,6 +67,10 @@ const DEFAULT_LIMITS = Object.freeze({
   ackEveryChunks: 8,
   /** Sender: longest wait for the receiver's next acknowledgement (accepted, progress or complete). */
   ackTimeoutMs: 30 * 1000,
+  /** After the link drops: how long both sides keep a resumable transfer. The receiver keeps its chunks (and its quota reservation) that long. */
+  resumeGraceMs: 5 * 60 * 1000,
+  /** Sender: how often it checks whether the peer is back. */
+  resumePollMs: 2000,
 });
 
 /** Transfer ids remembered after they end, so late frames are not reported as unknown. */
@@ -147,7 +161,10 @@ if (typeof window.EventEmitter === 'undefined') {
  * Events: 'incoming', 'progress', 'complete' (a file arrived), 'error' (an
  * accepted incoming transfer failed), 'refused' (an incoming header was turned
  * down), 'status' ({direction: 'send', status: 'sending' | 'sent' | 'failed',
- * reason}), 'sent' (the receiver confirmed the whole file).
+ * reason, name, size}), 'sent' (the receiver confirmed the whole file).
+ * 'progress' carries direction: 'send' (from the receiver's acks) or 'receive'
+ * (chunks arriving). A peer chooses the ids of its incoming transfers, so only
+ * direction tells the two apart.
  *
  * @param {object} peerManager - sendOnChannel(peerId, channel, obj); on('file-chunk'), on('peer-disconnected')
  * @param {object} cryptoEngine - encryptWithPublicKey(), decryptWithPrivateKey()
@@ -187,7 +204,9 @@ class FileTransfer extends EventEmitter {
   async sendFile(peerId, file) {
     const L = this._limits;
     const id = 'tx-' + hex(crypto.getRandomValues(new Uint8Array(16)));
-    const status = (s, reason) => this.emit('status', { transferId: id, peerId, direction: 'send', status: s, ...(reason ? { reason } : {}) });
+    // name and size let the UI label the entry without keeping its own record of the send.
+    const status = (s, reason) => this.emit('status', { transferId: id, peerId, direction: 'send', status: s,
+      name: (file && file.name) || 'file', size: file && Number.isInteger(file.size) ? file.size : null, ...(reason ? { reason } : {}) });
     const failed = (reason, code) => {
       this._warn('send-failed', { peerId, transferId: id, reason });
       status('failed', reason);
@@ -213,30 +232,26 @@ class FileTransfer extends EventEmitter {
     rawKey.fill(0);
 
     const mapKey = peerId + '\n' + id;
-    const out = { id, peerId, total: meta.totalChunks, accepted: false, acked: 0, complete: false, failed: null, failedCode: null, remoteEnded: false, wake: null };
+    const out = { id, peerId, total: meta.totalChunks, accepted: false, acked: 0, complete: false, failed: null, failedCode: null, remoteEnded: false, wake: null,
+      resumable: false, paused: false, resumeAt: null };
     this._outgoing.set(mapKey, out);
     try {
       status('sending');
-      await this._push(out, { type: 'file-meta', transferId: id, sealed });
+      await this._push(out, { type: 'file-meta', transferId: id, sealed, resume: true });
       await this._until(out, () => out.accepted, 'the receiver did not accept the file');
-      for (let chunkIndex = 0; chunkIndex < meta.totalChunks; chunkIndex++) {
-        // Bounded window: never more than sendWindowChunks unacknowledged.
-        await this._until(out, () => chunkIndex - out.acked < L.sendWindowChunks, 'the receiver stopped acknowledging chunks');
-        const start = chunkIndex * CHUNK_SIZE;
-        const chunk = await file.slice(start, Math.min(size, start + CHUNK_SIZE)).arrayBuffer();
-        const iv = crypto.getRandomValues(new Uint8Array(12));
-        const encrypted = await crypto.subtle.encrypt(
-          { name: 'AES-GCM', iv, additionalData: aad(id, chunkIndex) }, key, chunk);
-        await this._push(out, {
-          type: 'file-chunk',
-          transferId: id,
-          chunkIndex,
-          iv: hex(iv),
-          data: hex(new Uint8Array(encrypted)),
-        });
+      let from = 0;
+      for (;;) {
+        try {
+          await this._sendFrom(out, file, key, meta, from);
+          break;
+        } catch (e) {
+          // E4: a dropped link pauses a resumable transfer; anything else fails it.
+          if (!out.paused || out.failed) throw e;
+          status('paused', 'waiting for the peer to reconnect');
+          from = await this._awaitResume(out);
+          status('sending');
+        }
       }
-      await this._push(out, { type: 'file-done', transferId: id });
-      await this._until(out, () => out.complete, 'the receiver did not confirm the file');
     } catch (e) {
       this._outgoing.delete(mapKey);
       const reason = out.failed || (e && e.message) || 'send failed';
@@ -253,13 +268,69 @@ class FileTransfer extends EventEmitter {
     return id;
   }
 
+  /** Chunks from `from` to the end, then file-done, then the receiver's complete ack. */
+  async _sendFrom(out, file, key, meta, from) {
+    const L = this._limits;
+    const id = out.id;
+    const size = meta.size;
+    for (let chunkIndex = from; chunkIndex < meta.totalChunks; chunkIndex++) {
+      // Bounded window: never more than sendWindowChunks unacknowledged.
+      await this._until(out, () => chunkIndex - out.acked < L.sendWindowChunks, 'the receiver stopped acknowledging chunks');
+      const start = chunkIndex * CHUNK_SIZE;
+      const chunk = await file.slice(start, Math.min(size, start + CHUNK_SIZE)).arrayBuffer();
+      const iv = crypto.getRandomValues(new Uint8Array(12));
+      const encrypted = await crypto.subtle.encrypt(
+        { name: 'AES-GCM', iv, additionalData: aad(id, chunkIndex) }, key, chunk);
+      await this._push(out, {
+        type: 'file-chunk',
+        transferId: id,
+        chunkIndex,
+        iv: hex(iv),
+        data: hex(new Uint8Array(encrypted)),
+      });
+    }
+    await this._push(out, { type: 'file-done', transferId: id });
+    await this._until(out, () => out.complete, 'the receiver did not confirm the file');
+  }
+
+  /**
+   * E4: wait (up to resumeGraceMs) for the peer to be reachable, ask the
+   * receiver where to continue, and return that chunk index.
+   */
+  async _awaitResume(out) {
+    const L = this._limits;
+    const deadline = Date.now() + L.resumeGraceMs;
+    for (;;) {
+      if (out.failed) throw new Error(out.failed);
+      if (Date.now() > deadline) {
+        out.failed = `the peer did not come back within ${secs(L.resumeGraceMs)}`;
+        out.failedCode = 'DISCONNECTED';
+        throw new Error(out.failed);
+      }
+      const reachable = typeof this._pm.isConnected === 'function' ? this._pm.isConnected(out.peerId) : true;
+      if (reachable) {
+        out.resumeAt = null;
+        out.paused = false;
+        if (await this._pm.sendOnChannel(out.peerId, 'files', { type: 'file-resume', transferId: out.id }) !== false) {
+          // No answer is not a failure: the link may not be fully back yet.
+          // Ask again on the next poll until the grace runs out.
+          if (await this._waitFor(out, () => out.resumeAt !== null, L.ackTimeoutMs)) return out.resumeAt;
+        }
+        out.paused = true;
+      }
+      await new Promise((r) => setTimeout(r, L.resumePollMs));
+    }
+  }
+
   // ── Sending helpers ─────────────────────────────────────────────────────
 
   async _push(out, frame) {
     if (out.failed) throw new Error(out.failed);
+    if (out.paused) throw new Error('paused');
     // sendOnChannel reports a transport with nowhere to send by returning
     // false. true only means it was handed over; acks are the confirmation.
     if (await this._pm.sendOnChannel(out.peerId, 'files', frame) === false) {
+      if (out.resumable) { out.paused = true; throw new Error('paused'); }
       out.failed = out.failed || 'connection to the peer lost during the transfer';
       throw new Error(out.failed);
     }
@@ -268,6 +339,7 @@ class FileTransfer extends EventEmitter {
   /** Wait until pred() holds, the transfer fails, or ackTimeoutMs passes without it. */
   _until(out, pred, what) {
     if (out.failed) return Promise.reject(new Error(out.failed));
+    if (out.paused) return Promise.reject(new Error('paused'));
     if (pred()) return Promise.resolve();
     return new Promise((resolve, reject) => {
       const t = setTimeout(() => {
@@ -278,7 +350,22 @@ class FileTransfer extends EventEmitter {
       }, this._limits.ackTimeoutMs);
       out.wake = () => {
         if (out.failed) { clearTimeout(t); out.wake = null; reject(new Error(out.failed)); }
+        else if (out.paused) { clearTimeout(t); out.wake = null; reject(new Error('paused')); }
         else if (pred()) { clearTimeout(t); out.wake = null; resolve(); }
+      };
+    });
+  }
+
+  /** Like _until, but a timeout or a pause resolves false instead of failing the transfer. */
+  _waitFor(out, pred, ms) {
+    if (out.failed) return Promise.reject(new Error(out.failed));
+    if (pred()) return Promise.resolve(true);
+    return new Promise((resolve, reject) => {
+      const t = setTimeout(() => { out.wake = null; resolve(false); }, ms);
+      out.wake = () => {
+        if (out.failed) { clearTimeout(t); out.wake = null; reject(new Error(out.failed)); }
+        else if (pred()) { clearTimeout(t); out.wake = null; resolve(true); }
+        else if (out.paused) { clearTimeout(t); out.wake = null; resolve(false); }
       };
     });
   }
@@ -309,6 +396,15 @@ class FileTransfer extends EventEmitter {
         return;
       }
       out.accepted = true;
+      out.resumable = data.resume === true;
+    } else if (data.stage === 'resume') {
+      const n = data.received;
+      if (!out.resumable || !Number.isInteger(n) || n < 0 || n > out.total) {
+        this._warn('reply-ignored', { peerId, transferId, type: 'file-ack', reason: `resume point ${n} outside 0..${out.total}` });
+        return;
+      }
+      out.acked = n;
+      out.resumeAt = n;
     } else if (data.stage === 'progress') {
       const n = data.received;
       if (!Number.isInteger(n) || n < out.acked || n > out.total) {
@@ -316,7 +412,7 @@ class FileTransfer extends EventEmitter {
         return;
       }
       out.acked = n;
-      this.emit('progress', { transferId, peerId, progress: out.total ? (n / out.total) * 100 : 100 });
+      this.emit('progress', { transferId, peerId, direction: 'send', progress: out.total ? (n / out.total) * 100 : 100 });
     } else if (data.stage === 'complete') {
       out.complete = true;
     } else {
@@ -373,9 +469,19 @@ class FileTransfer extends EventEmitter {
   }
 
   _onPeerGone(peerId) {
-    this._closePeer(peerId, 'peer disconnected', false);
+    for (const st of [...this._transfers.values()]) {
+      if (st.peerId !== peerId) continue;
+      if (st.resumable) this._suspend(st);
+      else this._closeIncoming(st, 'peer disconnected', { notify: false });
+    }
     for (const out of this._outgoing.values()) {
-      if (out.peerId === peerId) this._endOutgoing(out, 'peer disconnected', 'DISCONNECTED');
+      if (out.peerId !== peerId) continue;
+      if (out.resumable && out.accepted && !out.complete) {
+        out.paused = true;
+        if (out.wake) out.wake();
+      } else {
+        this._endOutgoing(out, 'peer disconnected', 'DISCONNECTED');
+      }
     }
   }
 
@@ -438,8 +544,26 @@ class FileTransfer extends EventEmitter {
     return null;
   }
 
+  /** E4: keep a resumable transfer's chunks while its sender is away; idle timer off. */
+  _suspend(st) {
+    clearTimeout(st.timer);
+    st.suspended = true;
+    st.timer = unref(setTimeout(() => this._closeIncoming(st,
+      `the sender did not come back within ${secs(this._limits.resumeGraceMs)}`, { notify: false }), this._limits.resumeGraceMs));
+  }
+
+  /** E4: chunks held without a gap from the start: where a resume continues. */
+  _contiguous(st) {
+    let n = 0;
+    while (st.chunks.has(n)) n++;
+    return n;
+  }
+
   /** (Re)arm the first-chunk or idle timer. */
   _arm(st) {
+    // A suspended transfer keeps its resume-grace timer: chunks still in
+    // flight when the link dropped must not swap it for a fresh idle timer.
+    if (st.suspended) return;
     clearTimeout(st.timer);
     const first = st.receivedChunks === 0;
     const ms = first ? this._limits.firstChunkTimeoutMs : this._limits.idleTimeoutMs;
@@ -504,13 +628,14 @@ class FileTransfer extends EventEmitter {
       if (refusal) { this._refuse(peerId, transferId, key, refusal[1], refusal[0]); return; }
       const meta = { name, size: m.size, type, totalChunks: m.totalChunks };
       const st = new TransferState(transferId, 'receive', peerId, meta, aesKey);
+      st.resumable = data.resume === true;
       this._transfers.set(key, st);
       this._reserve(st);
       this._arm(st);
       st.lifetimeTimer = unref(setTimeout(() => this._closeIncoming(st,
         `exceeded the ${secs(this._limits.transferLifetimeMs)} transfer lifetime`), this._limits.transferLifetimeMs));
       this.emit('incoming', { transferId, peerId, meta });
-      this._reply(peerId, { type: 'file-ack', transferId, stage: 'accepted', v: 2 });
+      this._reply(peerId, { type: 'file-ack', transferId, stage: 'accepted', v: 2, ...(st.resumable ? { resume: true } : {}) });
     } else if (data.type === 'file-chunk') {
       const state = this._transfers.get(key);
       if (!state) { this._lateOrUnknown(peerId, transferId, key, data.type); return; }
@@ -543,7 +668,7 @@ class FileTransfer extends EventEmitter {
       state.chunks.set(idx, decrypted);
       state.receivedChunks++;
       this._arm(state);
-      this.emit('progress', { transferId, peerId, progress: Math.min(100, (state.receivedChunks / state.totalChunks) * 100) });
+      this.emit('progress', { transferId, peerId, direction: 'receive', progress: Math.min(100, (state.receivedChunks / state.totalChunks) * 100) });
       if (state.receivedChunks % this._limits.ackEveryChunks === 0 || state.receivedChunks === state.totalChunks) {
         this._reply(peerId, { type: 'file-ack', transferId, stage: 'progress', received: state.receivedChunks });
       }
@@ -562,14 +687,29 @@ class FileTransfer extends EventEmitter {
       this._transfers.delete(key);
       this._release(state);
       this._remember(key, 'complete');
-      const url = URL.createObjectURL(new Blob(chunks, { type: state.mimeType }));
+      // The Blob goes with the URL: the app cannot read a blob: URL back
+      // (connect-src is loopback only), and a sticker pack has to be read.
+      const blob = new Blob(chunks, { type: state.mimeType });
+      const url = URL.createObjectURL(blob);
       state.chunks.clear();
       this.emit('complete', {
         transferId,
         peerId,
-        file: { name: state.fileName, size: state.fileSize, type: state.mimeType, url },
+        file: { name: state.fileName, size: state.fileSize, type: state.mimeType, url, blob },
       });
       this._reply(peerId, { type: 'file-ack', transferId, stage: 'complete' });
+    } else if (data.type === 'file-resume') {
+      const state = this._transfers.get(key);
+      if (!state || !state.resumable) {
+        // Always answered, even for a transfer already closed: a waiting
+        // sender must learn now that there is nothing to continue.
+        this._remember(key, 'unknown transfer');
+        this._reply(peerId, { type: 'file-refused', transferId, code: 'UNKNOWN', reason: 'the receiver no longer has this transfer' });
+        return;
+      }
+      state.suspended = false;
+      this._arm(state);
+      this._reply(peerId, { type: 'file-ack', transferId, stage: 'resume', received: this._contiguous(state) });
     } else if (data.type === 'file-cancel') {
       const state = this._transfers.get(key);
       if (!state) { this._lateOrUnknown(peerId, transferId, key, data.type); return; }

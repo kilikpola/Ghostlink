@@ -28,6 +28,12 @@ if (!process.env.GMP_PUBLIC_PEERS_PATH) {
   });
 }
 
+// No fixed ports (H3): a node's GMP port and the metrics server default to an
+// OS-chosen port / off, so suites can run side by side. A suite that needs a
+// port binds :0 and reads the real one back.
+if (process.env.GMP_PORT === undefined) process.env.GMP_PORT = '0';
+if (process.env.GMP_METRICS_PORT === undefined) process.env.GMP_METRICS_PORT = '0';
+
 // Claim-log invariant assertions (throw on a violated record boundary). The
 // code no longer switches them on from NODE_ENV; tests ask.
 if (process.env.GMP_DEBUG_ASSERTS === undefined) process.env.GMP_DEBUG_ASSERTS = '1';

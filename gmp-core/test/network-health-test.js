@@ -26,7 +26,7 @@ function assertEqual(actual, expected, message) {
   }
 }
 
-const tempCachePath = path.join(__dirname, 'data', 'temp-health-cache.json');
+const tempCachePath = path.join(process.env.GMP_DATA_DIR, 'temp-health-cache.json');
 
 function cleanTempFiles() {
   if (fs.existsSync(tempCachePath)) {
@@ -63,7 +63,7 @@ async function runTests() {
 async function testMetricsTracking() {
   console.log('\n=== Test 1: Metrics Tracking ===');
 
-  const node = createGMPNode({ port: 49970, peerCachePath: tempCachePath, disableBootstrap: true });
+  const node = createGMPNode({ port: 0, peerCachePath: tempCachePath, disableBootstrap: true });
   await node.loadIdentity('health metrics');
   await node.listen();
 
@@ -89,7 +89,7 @@ async function testMetricsTracking() {
 async function testPeriodicChecksRebootstrap() {
   console.log('\n=== Test 2: Periodic Checks and Rebootstrap ===');
 
-  const node = createGMPNode({ port: 49971, peerCachePath: tempCachePath, disableBootstrap: true });
+  const node = createGMPNode({ port: 0, peerCachePath: tempCachePath, disableBootstrap: true });
   await node.loadIdentity('health checks');
   await node.listen();
 
@@ -109,7 +109,7 @@ async function testPeriodicChecksRebootstrap() {
 async function testRoutingDegradation() {
   console.log('\n=== Test 3: Routing Degradation Check ===');
 
-  const node = createGMPNode({ port: 49972, peerCachePath: tempCachePath, disableBootstrap: true });
+  const node = createGMPNode({ port: 0, peerCachePath: tempCachePath, disableBootstrap: true });
   await node.loadIdentity('health degradation');
   await node.listen();
 

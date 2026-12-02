@@ -105,10 +105,10 @@ function testDerivation() {
 async function testMeshResolution() {
   console.log('\n[4] Resolution and connection across a hub (no IP exchanged)');
 
-  const basePort = 49700;
-  const hub = new GMPNodeManager({ seedPhrase: 'ghost address test hub seed phrase one', GMP_PORT: basePort });
-  const alice = new GMPNodeManager({ seedPhrase: 'ghost address test alice seed phrase two', GMP_PORT: basePort + 1 });
-  const bob = new GMPNodeManager({ seedPhrase: 'ghost address test bob seed phrase three', GMP_PORT: basePort + 2 });
+  // OS-chosen ports (H3): the hub's real one is read back after start().
+  const hub = new GMPNodeManager({ seedPhrase: 'ghost address test hub seed phrase one', GMP_PORT: 0 });
+  const alice = new GMPNodeManager({ seedPhrase: 'ghost address test alice seed phrase two', GMP_PORT: 0 });
+  const bob = new GMPNodeManager({ seedPhrase: 'ghost address test bob seed phrase three', GMP_PORT: 0 });
 
   try {
     await hub.start();
@@ -124,8 +124,8 @@ async function testMeshResolution() {
 
     // Both spokes reach only the hub. This is the shape of the real network:
     // everyone dials a public peer, nobody dials each other.
-    await alice.connectToPeer('127.0.0.1', basePort);
-    await bob.connectToPeer('127.0.0.1', basePort);
+    await alice.connectToPeer('127.0.0.1', hub.node.port);
+    await bob.connectToPeer('127.0.0.1', hub.node.port);
 
     // Nothing is flooded any more: alice asks the mesh for the
     // address she was given, and the hub answers with its signed edge to bob.

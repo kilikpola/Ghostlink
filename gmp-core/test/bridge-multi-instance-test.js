@@ -50,7 +50,7 @@ process.on('exit', () => { try { fs.rmSync(tmp, { recursive: true, force: true }
 const SEED_A = 'bridge multi instance browser alpha seed';
 const SEED_B = 'bridge multi instance browser bravo seed';
 const SEED_HOST = 'bridge multi instance host node seed';
-const METRICS_PORT = 45000 + Math.floor(Math.random() * 1000);
+const METRICS_PORT = 0; // metrics off (H3: no fixed or random-range ports in tests)
 
 /** A WebSocket client that keeps every message it receives. */
 class Client {

@@ -70,8 +70,8 @@ async function delay(ms) {
 async function testBasicConnection() {
   console.log('\n=== Test 1: Basic Connection and Handshake ===');
 
-  const nodeA = createGMPNode({ port: 49500 });
-  const nodeB = createGMPNode({ port: 49501 });
+  const nodeA = createGMPNode({ port: 0 });
+  const nodeB = createGMPNode({ port: 0 });
 
   const identityA = await nodeA.loadIdentity(TEST_SEED_A);
   const identityB = await nodeB.loadIdentity(TEST_SEED_B);
@@ -80,7 +80,7 @@ async function testBasicConnection() {
   console.log(`  Node B NodeID: ${Buffer.from(identityB.nodeId).toString('hex').slice(0, 32)}...`);
 
   await nodeA.listen();
-  console.log('  Node A listening on port 49500');
+  console.log(`  Node A listening on port ${nodeA.port}`);
 
   let connectedEventA = null;
   let connectedEventB = null;
@@ -99,7 +99,7 @@ async function testBasicConnection() {
     peerNodeIdB = peerNodeId;
   });
 
-  const dialPromise = nodeB.dial('127.0.0.1', 49500);
+  const dialPromise = nodeB.dial('127.0.0.1', nodeA.port);
   const result = await dialPromise;
   console.log(`  Node B dial result: connId=${result.connId}`);
 
@@ -160,7 +160,7 @@ async function testDataMessaging(linkA, linkB) {
 async function testNodeIdMismatch() {
   console.log('\n=== Test 3a: NodeID Mismatch Rejection ===');
 
-  const nodeServer = createGMPNode({ port: 49502 });
+  const nodeServer = createGMPNode({ port: 0 });
   await nodeServer.loadIdentity('nodeid mismatch test server');
 
   let errorMessage = null;
@@ -171,11 +171,11 @@ async function testNodeIdMismatch() {
   });
 
   await nodeServer.listen();
-  console.log('  Server listening on port 49502');
+  console.log(`  Server listening on port ${nodeServer.port}`);
 
   await new Promise((resolve) => {
     const fakeSocket = new net.Socket();
-    fakeSocket.connect(49502, '127.0.0.1', () => {
+    fakeSocket.connect(nodeServer.port, '127.0.0.1', () => {
       console.log('  Sending HELLO with random garbage (invalid NodeID)...');
       const fakeHelloPayload = Buffer.alloc(265);
       crypto.randomFillSync(fakeHelloPayload);
@@ -203,8 +203,8 @@ async function testNodeIdMismatch() {
 async function testTimestampReplay() {
   console.log('\n=== Test 3b: Timestamp-Based Replay Protection ===');
 
-  const nodeServer = createGMPNode({ port: 49511 });
-  const nodeClient = createGMPNode({ port: 49512 });
+  const nodeServer = createGMPNode({ port: 0 });
+  const nodeClient = createGMPNode({ port: 0 });
 
   await nodeServer.loadIdentity('timestamp replay server');
   // The stale HELLO must come from someone else: a HELLO carrying the
@@ -219,11 +219,11 @@ async function testTimestampReplay() {
   });
 
   await nodeServer.listen();
-  console.log('  Server listening on port 49511');
+  console.log(`  Server listening on port ${nodeServer.port}`);
 
   await new Promise(async (resolve) => {
     const fakeSocket = new net.Socket();
-    fakeSocket.connect(49511, '127.0.0.1', async () => {
+    fakeSocket.connect(nodeServer.port, '127.0.0.1', async () => {
       console.log('  Sending HELLO with stale timestamp (>10 minutes ago)...');
 
       const oldTimestamp = Date.now() - (10 * 60 * 1000);
@@ -266,7 +266,7 @@ async function testTimestampReplay() {
 async function testForgedSignature() {
   console.log('\n=== Test 4: Forged Signature Rejection ===');
 
-  const nodeServer = createGMPNode({ port: 49503 });
+  const nodeServer = createGMPNode({ port: 0 });
   const tempNode = createGMPNode();
 
   await nodeServer.loadIdentity('forged sig test server');
@@ -283,7 +283,7 @@ async function testForgedSignature() {
   await new Promise(async (resolve) => {
     const fakeSocket = new net.Socket();
 
-    fakeSocket.connect(49503, '127.0.0.1', async () => {
+    fakeSocket.connect(nodeServer.port, '127.0.0.1', async () => {
       console.log('  Sending HELLO with valid NodeID but forged signature...');
 
       const fakeHelloPayload = Buffer.alloc(265);
@@ -324,16 +324,16 @@ async function testForgedSignature() {
 async function testMultipleConnections() {
   console.log('\n=== Test 5: Multiple Simultaneous Connections ===');
 
-  const nodeServer = createGMPNode({ port: 49505 });
-  const nodeClient1 = createGMPNode({ port: 49506 });
-  const nodeClient2 = createGMPNode({ port: 49507 });
+  const nodeServer = createGMPNode({ port: 0 });
+  const nodeClient1 = createGMPNode({ port: 0 });
+  const nodeClient2 = createGMPNode({ port: 0 });
 
   await nodeServer.loadIdentity('multi server seed');
   await nodeClient1.loadIdentity('multi client1 seed');
   await nodeClient2.loadIdentity('multi client2 seed');
 
   await nodeServer.listen();
-  console.log('  Server listening on 49505');
+  console.log(`  Server listening on ${nodeServer.port}`);
 
   const connections = [];
   const messages = [];
@@ -347,8 +347,8 @@ async function testMultipleConnections() {
     });
   });
 
-  const link1Promise = nodeClient1.dial('127.0.0.1', 49505);
-  const link2Promise = nodeClient2.dial('127.0.0.1', 49505);
+  const link1Promise = nodeClient1.dial('127.0.0.1', nodeServer.port);
+  const link2Promise = nodeClient2.dial('127.0.0.1', nodeServer.port);
 
   const result1 = await link1Promise;
   const result2 = await link2Promise;
@@ -374,8 +374,8 @@ async function testMultipleConnections() {
 async function testKeepalive() {
   console.log('\n=== Test 6: Keepalive (PING/PONG) ===');
 
-  const nodeA = createGMPNode({ port: 49508, pingIntervalMs: 100, pongTimeoutMs: 50 });
-  const nodeB = createGMPNode({ port: 49509, pingIntervalMs: 100, pongTimeoutMs: 50 });
+  const nodeA = createGMPNode({ port: 0, pingIntervalMs: 100, pongTimeoutMs: 50 });
+  const nodeB = createGMPNode({ port: 0, pingIntervalMs: 100, pongTimeoutMs: 50 });
 
   await nodeA.loadIdentity('keepalive seed a');
   await nodeB.loadIdentity('keepalive seed b');
@@ -389,7 +389,7 @@ async function testKeepalive() {
     linkA = link;
   });
 
-  const result = await nodeB.dial('127.0.0.1', 49508);
+  const result = await nodeB.dial('127.0.0.1', nodeA.port);
   linkB = result.link;
 
   // Wait 500ms to allow multiple PING/PONG cycles to occur
@@ -447,7 +447,7 @@ async function testRateLimiting() {
   });
 
   const nodeServer = createGMPNode({
-    port: 49513,
+    port: 0,
     rateLimiter,
   });
 
@@ -460,23 +460,23 @@ async function testRateLimiting() {
   });
 
   await nodeServer.listen();
-  console.log('  Server listening on 49513');
+  console.log(`  Server listening on ${nodeServer.port}`);
 
   const socket1 = new net.Socket();
   await new Promise((resolve) => {
-    socket1.connect(49513, '127.0.0.1', resolve);
+    socket1.connect(nodeServer.port, '127.0.0.1', resolve);
   });
   console.log('  Connection 1 accepted');
 
   const socket2 = new net.Socket();
   await new Promise((resolve) => {
-    socket2.connect(49513, '127.0.0.1', resolve);
+    socket2.connect(nodeServer.port, '127.0.0.1', resolve);
   });
   console.log('  Connection 2 accepted');
 
   const socket3Closed = new Promise((resolve) => {
     const socket3 = new net.Socket();
-    socket3.connect(49513, '127.0.0.1', () => {
+    socket3.connect(nodeServer.port, '127.0.0.1', () => {
       socket3.destroy();
     });
     socket3.on('close', resolve);

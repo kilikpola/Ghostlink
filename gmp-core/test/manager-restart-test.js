@@ -12,11 +12,12 @@ import { GMPNodeManager } from '../dist/gmp-node-manager.js';
 let run = 0, passed = 0, failed = 0;
 const assert = (c, m) => { run++; c ? (passed++, console.log(`  ✓ ${m}`)) : (failed++, console.error(`  ✗ ${m}`)); };
 
-const PORT = 47431;
-const blocker = net.createServer().listen(PORT, '::');
+// The port to fight over is chosen by the OS (H3), then held by the blocker.
+const blocker = net.createServer().listen(0, '::');
 await new Promise((r) => blocker.once('listening', r));
+const PORT = blocker.address().port;
 
-const manager = new GMPNodeManager({ seedPhrase: 'manager restart test seed', port: PORT, GMP_PORT: PORT, GMP_METRICS_PORT: 47432 });
+const manager = new GMPNodeManager({ seedPhrase: 'manager restart test seed', port: PORT, GMP_PORT: PORT, GMP_METRICS_PORT: 0 });
 
 let firstError = null;
 try { await manager.start(); } catch (e) { firstError = e; }

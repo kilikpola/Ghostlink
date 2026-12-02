@@ -96,5 +96,23 @@ console.log('\n=== durability failure: a key that does not read back is refused 
   ok(store.get(LEGACY_SEED_STORE_KEY) === SEED, 'and the legacy plaintext copy is preserved (not deleted on a failed seal)');
 }
 
+console.log('\n=== status() never throws: an unreadable store is an explicit error state ===');
+{
+  // electron-store re-reads its file on every get; EACCES/EIO there throws.
+  // Through ipcMain.handle that would reject secure-storage-status instead of
+  // telling the renderer anything, so status() reports it as a state.
+  const broken = { get: () => { const e = new Error('EIO: i/o error, open config.json'); e.code = 'EIO'; throw e; }, set: () => {}, delete: () => {} };
+  const seed = createSeedStore({ safeStorage: keyring(), store: broken });
+  let st, threw = null;
+  try { st = seed.status(); } catch (e) { threw = e; }
+  ok(threw === null, `status() does not throw when the store read fails${threw ? ` (threw: ${threw.message})` : ''}`);
+  ok(!!st && st.available === false && st.state === 'error' && st.seedState === 'error', 'it returns available:false, state/seedState "error" (never undefined, never "ok")');
+  ok(!!st && st.hasStoredSeed === null, 'hasStoredSeed is null (unknown), not a guessed false');
+  ok(!!st && /couldn.t be checked/i.test(st.reason) && /EIO/.test(st.reason), 'reason names the failure for the banner');
+  // Positive control: the same keyring with a readable store reports ok.
+  const good = createSeedStore({ safeStorage: keyring(), store: fakeStore() }).status();
+  ok(good.available === true && good.state === 'ok' && good.hasStoredSeed === false && good.seedState === 'none', 'control: a readable store with the same keyring reports ok / none');
+}
+
 console.log(`\nResults: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

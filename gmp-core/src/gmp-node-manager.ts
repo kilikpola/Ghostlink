@@ -277,7 +277,10 @@ export class GMPNodeManager extends EventEmitter<GMPNodeManagerEvents> {
       this._openRatchets();
 
       metrics.registerNode(this._node, this);
-      metrics.startServer(this.config.GMP_METRICS_PORT);
+      // GMP_METRICS_PORT 0 turns the local metrics server off (the Electron
+      // client's default, H3); a positive port starts it on 127.0.0.1.
+      if (this.config.GMP_METRICS_PORT > 0) metrics.startServer(this.config.GMP_METRICS_PORT);
+      else logger.info('metrics', 'server-off', 'Metrics server off (GMP_METRICS_PORT 0)', { port: 0 });
 
       await this._node.listen();
       if (this.options.storeForward !== false) this._startStoreForward(seedPhrase);

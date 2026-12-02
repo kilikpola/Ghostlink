@@ -5,7 +5,7 @@
  * and flash-on-message behavior.
  */
 
-const { Tray, Menu, nativeImage, app } = require('electron');
+const { Tray, Menu, nativeImage } = require('electron');
 const path = require('path');
 const fs = require('fs');
 
@@ -217,6 +217,19 @@ function stopFlash(tray) {
 }
 
 /* ═══════════════════════════════════════════════════════════════
+   APP ICON VARIANT
+   ═══════════════════════════════════════════════════════════════ */
+
+/**
+ * Use `image` (16 px) as the tray icon from now on; null goes back to the
+ * shipped icon. A flash in progress picks it up on its next frame.
+ */
+function setTrayIcon(tray, image) {
+  originalIcon = image || loadTrayIcon();
+  if (tray && !tray.isDestroyed() && !flashInterval) tray.setImage(originalIcon);
+}
+
+/* ═══════════════════════════════════════════════════════════════
    CLEANUP
    ═══════════════════════════════════════════════════════════════ */
 
@@ -235,4 +248,5 @@ module.exports = {
   updateBadge,
   flashTray,
   destroyTray,
+  setTrayIcon,
 };

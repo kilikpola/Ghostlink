@@ -105,9 +105,21 @@ function createSeedStore({ safeStorage, store }) {
     restoreStoredValueAside(store, SEED_STORE_KEY, asideKey);
   }
 
+  /**
+   * Never throws: backs the secure-storage-status IPC, where a throw would
+   * reject the call instead of telling the renderer anything. A failed store
+   * read is its own state, 'error', with hasStoredSeed unknown (null).
+   */
   function status() {
     const s = secureStorageStatus(safeStorage);
-    return { ...s, hasStoredSeed: !!store.get(SEED_STORE_KEY) || !!store.get(LEGACY_SEED_STORE_KEY), seedState: readState() };
+    try {
+      return { ...s, hasStoredSeed: !!store.get(SEED_STORE_KEY) || !!store.get(LEGACY_SEED_STORE_KEY), seedState: readState() };
+    } catch (err) {
+      return {
+        ...s, available: false, state: 'error', hasStoredSeed: null, seedState: 'error',
+        reason: `Whether your identity is saved on this device couldn’t be checked (${err && err.message}). Restart GhostLink; if this persists, check that its settings file is readable.`,
+      };
+    }
   }
 
   return { available, setSeed, getSeed, readState, moveAside, restoreAside, status };

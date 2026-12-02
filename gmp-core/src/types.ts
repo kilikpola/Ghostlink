@@ -214,6 +214,8 @@ export interface GMPConfig {
   GMP_BOOTSTRAP_DIAL_STAGGER_MS: number;
   GMP_LAN_BOOTSTRAP_ANY: boolean;
   GMP_REBOOTSTRAP_BACKOFF_INITIAL_MS: number;
+  GMP_HOST_LINK_INTERVAL_MS: number;
+  GMP_HOST_LINK_MAX_BACKOFF_MS: number;
   GMP_RATE_LIMIT_WINDOW_MS: number;
   /** Global concurrent inbound connection cap. Provisional; see config-defaults.ts. */
   GMP_RATE_LIMIT_MAX_GLOBAL: number;

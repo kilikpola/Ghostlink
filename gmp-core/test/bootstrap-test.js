@@ -41,8 +41,8 @@ async function delay(ms) {
   return new Promise(resolve => setTimeout(resolve, ms));
 }
 
-const tempCachePath = path.join(__dirname, 'data', 'temp-bootstrap-cache.json');
-const tempPublicPeersPath = path.join(__dirname, 'data', 'temp-public-peers.json');
+const tempCachePath = path.join(process.env.GMP_DATA_DIR, 'temp-bootstrap-cache.json');
+const tempPublicPeersPath = path.join(process.env.GMP_DATA_DIR, 'temp-public-peers.json');
 
 function cleanTempFiles() {
   if (fs.existsSync(tempCachePath)) {

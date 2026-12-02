@@ -104,11 +104,11 @@ class BridgeClient {
 (async () => {
   console.log('=== Bridge Ghost Address Contract ===\n');
 
-  const hubPort = 49760;
-  const hub = new GMPNodeManager({ seedPhrase: 'bridge test hub seed phrase alpha', GMP_PORT: hubPort });
+  // OS-chosen ports throughout (H3); the hub's real one is read back after start().
+  const hub = new GMPNodeManager({ seedPhrase: 'bridge test hub seed phrase alpha', GMP_PORT: 0 });
 
-  const aliceManager = new GMPNodeManager({ seedPhrase: 'bridge test alice seed phrase beta', GMP_PORT: hubPort + 1 });
-  const bobManager = new GMPNodeManager({ seedPhrase: 'bridge test bob seed phrase gamma', GMP_PORT: hubPort + 2 });
+  const aliceManager = new GMPNodeManager({ seedPhrase: 'bridge test alice seed phrase beta', GMP_PORT: 0 });
+  const bobManager = new GMPNodeManager({ seedPhrase: 'bridge test bob seed phrase gamma', GMP_PORT: 0 });
 
   let aliceBridge, bobBridge, aliceClient, bobClient;
 
@@ -116,18 +116,18 @@ class BridgeClient {
     await hub.start();
 
     // Bridges are handed a pre-built manager, the same way Electron does it.
-    aliceBridge = await startBridge(aliceManager, 3102, '127.0.0.1', { allowTokenless: true });
-    bobBridge = await startBridge(bobManager, 3103, '127.0.0.1', { allowTokenless: true });
+    aliceBridge = await startBridge(aliceManager, 0, '127.0.0.1', { allowTokenless: true });
+    bobBridge = await startBridge(bobManager, 0, '127.0.0.1', { allowTokenless: true });
 
-    aliceClient = new BridgeClient('ws://127.0.0.1:3102');
-    bobClient = new BridgeClient('ws://127.0.0.1:3103');
+    aliceClient = new BridgeClient(`ws://127.0.0.1:${aliceBridge.port}`);
+    bobClient = new BridgeClient(`ws://127.0.0.1:${bobBridge.port}`);
     await aliceClient.open();
     await bobClient.open();
 
     console.log('[1] start → started');
 
-    aliceClient.send({ type: 'start', port: hubPort + 1 });
-    bobClient.send({ type: 'start', port: hubPort + 2 });
+    aliceClient.send({ type: 'start', port: 0 });
+    bobClient.send({ type: 'start', port: 0 });
 
     const aliceStarted = await aliceClient.waitForEvent((m) => m.type === 'started');
     const bobStarted = await bobClient.waitForEvent((m) => m.type === 'started');
@@ -152,8 +152,8 @@ class BridgeClient {
     assert(bad.reason === 'invalid-address', 'malformed input is rejected, not guessed at');
 
     // Join both nodes to the shared hub, as bootstrapping to a public peer does.
-    await aliceManager.connectToPeer('127.0.0.1', hubPort);
-    await bobManager.connectToPeer('127.0.0.1', hubPort);
+    await aliceManager.connectToPeer('127.0.0.1', hub.node.port);
+    await bobManager.connectToPeer('127.0.0.1', hub.node.port);
 
     let resolved = null;
     for (let i = 0; i < 40 && !resolved; i++) {

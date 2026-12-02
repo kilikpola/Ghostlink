@@ -29,7 +29,7 @@ function loadSendTail() {
        const {content, type, meta, target, activeConvo, peers, chain, identity,
               CryptoEngine, LocalVault, bumpChain, setMessages, setMsgInput,
               setReplyTo, setChainValid, scheduleSelfDestruct, p2pConnectorRef,
-              addToast, getPeerPublicKey, sealPayload} = ctx;
+              addToast, getPeerPublicKey, sealPayload, getTypingNotifier, settingsRef, sendReadUpTo} = ctx;
        ${body}
      })();`
   );
@@ -38,8 +38,12 @@ function loadSendTail() {
 const sendTail = loadSendTail();
 
 /** A harness that records what the UI was told and what the messages look like. */
-function harness({connected, sendThrows = false, pubKey = 'BEEF'} = {}) {
+function harness({connected, sendThrows = false, pubKey = 'BEEF', mailbox = false, readOnInteract = false} = {}) {
   const toasts = [];
+  const frames = [];
+  const presence = [];
+  const typingResets = [];
+  const readCalls = [];
   let messages = {conv1: []};
   const block = {hash: 'h1', index: 7, ts: Date.now(), content: 'hi'};
 
@@ -58,15 +62,24 @@ function harness({connected, sendThrows = false, pubKey = 'BEEF'} = {}) {
     addToast: (m, kind) => toasts.push({m, kind}),
     getPeerPublicKey: () => pubKey,
     sealPayload: async () => 'SEALED',
+    getTypingNotifier: () => ({reset: (peerId) => typingResets.push(peerId)}),
+    settingsRef: {current: {readOnInteract}},
+    sendReadUpTo: (...args) => readCalls.push(args),
     p2pConnectorRef: {
       current: {
         isConnected: () => connected,
-        sendMessage: () => { if (sendThrows) throw new Error('channel closed'); },
-        sendPresence: () => {},
+        sendMessage: (peerId, frame) => { if (sendThrows) throw new Error('channel closed'); frames.push(frame); },
+        ...(mailbox ? {
+          wsOpen: true,
+          storageStatus: {host: 'STOREHOST'},
+          hasStorageHost: () => true,
+          sendStored: (peerId, localId, frame) => { frames.push(frame); return true; },
+        } : {}),
+        sendPresence: (peerId, frame) => presence.push([peerId, frame]),
       },
     },
   };
-  return {ctx, toasts, block, get messages() { return messages; }};
+  return {ctx, toasts, presence, typingResets, frames, readCalls, block, get messages() { return messages; }};
 }
 
 let failures = 0;
@@ -102,8 +115,46 @@ test('sending to a CONNECTED peer succeeds and is not marked failed', async () =
   const msg = sent(h);
   assert.ok(msg, 'the message should be on the chain');
   assert.ok(!msg.sendFailed, 'a delivered message must not be marked failed');
+  // Ghost Mode A1: sending is not a typing signal. The old code sent
+  // { type: 'typing', sender } after every message, whatever the setting.
+  assert.deepStrictEqual(h.presence, [], 'a send must not emit a presence frame');
+  assert.deepStrictEqual(h.typingResets, ['PEER1'], 'the typing throttle is reset for the recipient');
+  // B2: the route is recorded for Message Details. The fake connector has no
+  // open data channel, so sendMessage went through the bridge (Ghost Mesh).
+  assert.strictEqual(msg.sentVia, 'mesh', 'route recorded on the sent message');
   assert.strictEqual(h.toasts.filter(t => t.kind === 'error').length, 0,
     'no error toast on the happy path');
+});
+
+// A8: what leaves the device is the seal and routing fields only. The name is
+// inside the seal (sealPayload's payload); the outer frame carried it in the
+// clear for any bridge, relay or mailbox host to read, and no receiver read it.
+test('A8: the frame on the wire carries no display name (live send)', async () => {
+  const h = harness({connected: true});
+  await sendTail(h.ctx);
+  assert.strictEqual(h.frames.length, 1);
+  assert.deepStrictEqual(Object.keys(h.frames[0]).sort(), ['blockHash', 'sealed', 'type']);
+});
+
+test('A8: the frame left with a mailbox carries no display name', async () => {
+  const h = harness({connected: false, mailbox: true});
+  await sendTail(h.ctx);
+  assert.strictEqual(h.frames.length, 1, 'went to the mailbox');
+  assert.strictEqual(h.frames[0].type, 'queued-message');
+  assert.deepStrictEqual(Object.keys(h.frames[0]).sort(), ['blockHash', 'sealed', 'type']);
+  assert.strictEqual(sent(h).mailboxHost, 'STOREHOST', 'B2 records the mailbox host');
+});
+
+test('A4: read on interact sends one deliberate receipt after a successful send, only when on', async () => {
+  const off = harness({connected: true});
+  await sendTail(off.ctx);
+  assert.deepStrictEqual(off.readCalls, [], 'off by default');
+  const on = harness({connected: true, readOnInteract: true});
+  await sendTail(on.ctx);
+  assert.deepStrictEqual(on.readCalls, [['PEER1', 'conv1', true]], 'deliberate (bypass) receipt for this chat');
+  const failed = harness({connected: true, readOnInteract: true, sendThrows: true});
+  await sendTail(failed.ctx);
+  assert.deepStrictEqual(failed.readCalls, [], 'a failed send is not an interaction');
 });
 
 test('a data channel that throws mid-send is a failed send, not a silent log', async () => {

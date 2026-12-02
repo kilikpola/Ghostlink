@@ -16,7 +16,7 @@ import { fork } from 'child_process';
 import { fileURLToPath } from 'url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const HOST = 'hayabusa.proxy.rlwy.net', PORT = 58516;
+const HOST = 'hayabusa.proxy.rlwy.net', PORT = 58516; // port-literal: the live public peer's address, dialled, never bound
 const pinned = JSON.parse(fs.readFileSync(path.join(here, '..', 'data', 'public-peers.json'), 'utf8')).find((p) => p.address === HOST && p.port === PORT);
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'r7-real-'));
 const peersFile = path.join(tmp, 'public-peers.json');

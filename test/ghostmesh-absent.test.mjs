@@ -27,7 +27,7 @@ const { assertAbsent } = absenceAsserter(ok);
 // What the removed code looked like, planted for each control.
 const PLANTED = [
   "ipcMain.handle('ghostmesh-start-server', async (_e, bindAddress) => {",
-  "const GHOSTMESH_PORT = 49600;",
+  "const GHOSTMESH_PORT = 49600;", // port-literal: planted text for a source-scan control, never bound
   "ghostMesh: { startServer: (bindAddress) => secureInvoke('ghostmesh-start-server', bindAddress) },",
   "const res = await window.ghostlink.ghostMesh.startServer(localStorage.getItem('gl_yggdrasil_address') || '');",
   "addToast('Ghost Mesh server started', 'success');",
@@ -69,7 +69,9 @@ for (const f of ['src/p2p/p2p-connector.js', 'test/peer-lifecycle.test.js', 'tes
 console.log('\n=== no UI implies the mesh (GMP) can be switched off ===');
 {
   const html = read('index.html');
-  const offSwitch = /Mesh disabled|Mesh enabled|Enable Mesh|Disable Mesh|gl_yggdrasil_enabled|setYggdrasilEnabled/;
+  // Reads and writes of the setting only: the startup migration's removeItem
+  // of the same key is how existing installs drop it, and is not a switch.
+  const offSwitch = /Mesh disabled|Mesh enabled|Enable Mesh|Disable Mesh|(?:getItem|setItem)\(\s*['"`]gl_yggdrasil_|setYggdrasilEnabled/;
   assertAbsent({
     channel: 'a mesh on/off switch in index.html',
     controlMessage: 'the matcher finds the removed toggle in a planted copy',
@@ -79,6 +81,28 @@ console.log('\n=== no UI implies the mesh (GMP) can be switched off ===');
   });
   // Positive: the GMP mesh is still wired in (the bridge connector stays).
   ok(/class GMPBridgeConnector/.test(html) && /new GMPBridgeConnector\(/.test(html), 'GMPBridgeConnector is still defined and constructed');
+}
+
+console.log('\n=== no text names the removed Yggdrasil transport ===');
+{
+  // The GMP identity salt 'ghostlink-yggdrasil-v1' (gmp-core/src/identity.ts)
+  // is a fixed KDF constant, not the transport; it is lowercase and inside a
+  // string, so /\bYggdrasil\b/ (capitalised, as UI text writes it) skips it.
+  const ygg = /\bYggdrasil\b/;
+  for (const f of ['index.html', 'app.bundle.js', 'electron/src/main.js', 'electron/src/preload.js', 'setup.html']) {
+    const src = read(f);
+    assertAbsent({
+      channel: `Yggdrasil text in ${f}`,
+      controlMessage: 'the matcher finds the removed panel text in a planted copy',
+      control: () => (ygg.test("<h3>Yggdrasil mesh</h3>\n" + src) ? 1 : 0),
+      absent: () => !ygg.test(src),
+      message: `${f}: no "Yggdrasil"`,
+    });
+  }
+  // The migration that drops the old settings is present (behaviour is tested
+  // against the real app in test/electron/run.mjs).
+  const html = read('index.html');
+  ok(/for \(const k of \['gl_yggdrasil_enabled', 'gl_yggdrasil_address'\]\)[\s\S]{0,80}localStorage\.removeItem\(k\)/.test(html), 'index.html migrates gl_yggdrasil_enabled / gl_yggdrasil_address away (removeItem)');
 }
 
 console.log(`\nResults: ${pass} passed, ${fail} failed`);

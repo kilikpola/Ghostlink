@@ -107,6 +107,31 @@ const SHAPES = {
   download: <Path d="M12 4v11M7 10l5 5 5-5M5 20h14" />,
   file: <Path d="M6 3h8l5 5v13H6V3zM14 3v5h5" />,
   play: <Path d="M8 5l11 7-11 7V5z" />,
+  pattern: (
+    <>
+      <Circle cx="5" cy="5" r="1.5" />
+      <Circle cx="12" cy="5" r="1.5" />
+      <Circle cx="19" cy="5" r="1.5" />
+      <Circle cx="12" cy="12" r="1.5" />
+      <Circle cx="5" cy="19" r="1.5" />
+      <Circle cx="19" cy="19" r="1.5" />
+      <Path d="M5 5h14L12 12 5 19h14" />
+    </>
+  ),
+  user: (
+    <>
+      <Circle cx="12" cy="8.5" r="4" />
+      <Path d="M4.5 20.5a7.5 7.5 0 0 1 15 0" />
+    </>
+  ),
+  shield: <Path d="M12 3l7.5 3v5.5c0 4.5-3.2 8-7.5 9.5-4.3-1.5-7.5-5-7.5-9.5V6L12 3zM8.8 12l2.2 2.2 4.2-4.4" />,
+  text: <Path d="M4.5 7V4.5h15V7M12 4.5v15M9 19.5h6" />,
+  globe: (
+    <>
+      <Circle cx="12" cy="12" r="8.5" />
+      <Path d="M3.5 12h17M12 3.5c2.5 2.5 3.5 5.5 3.5 8.5s-1 6-3.5 8.5c-2.5-2.5-3.5-5.5-3.5-8.5s1-6 3.5-8.5z" />
+    </>
+  ),
 };
 
 export default function Icon({name, size = 22, color, strokeWidth = 2, style}) {
@@ -129,5 +154,3 @@ export default function Icon({name, size = 22, color, strokeWidth = 2, style}) {
     </Svg>
   );
 }
-
-export const ICON_NAMES = Object.keys(SHAPES);

@@ -265,7 +265,6 @@ ok(/No messages yet/.test(rendered), 'the empty state now reads the honest "No m
     return start < 0 || end < 0 ? '' : html.slice(start, end);
   };
   const NOT_COMPLETED = [
-    'Voice messages with waveform',      // startRecording is never called
     'Group key agreement',               // createGroup agrees no key
     'Offline message queue (IndexedDB',  // no IndexedDB queue exists
     "Shamir's Secret Sharing backup",    // fragments cannot be sent (GUARDIAN_RECOVERY_AVAILABLE = false)
@@ -279,6 +278,13 @@ ok(/No messages yet/.test(rendered), 'the empty state now reads the honest "No m
       absent: () => !completedList().includes(item),
       message: `"${item}" is not listed as COMPLETED`,
     });
+  }
+  // E1 (2026-12-01): voice recording became reachable (a mic button calls
+  // startRecording), so "Voice messages with waveform" left NOT_COMPLETED. It
+  // may be listed only while that stays true.
+  if (completedList().includes('Voice messages with waveform')) {
+    ok(/onClick=\$\{\(\) => isRecording \? stopRecording\(\) : startRecording\(\)\}/.test(html),
+      'voice messages listed COMPLETED only while a control actually starts a recording');
   }
 
   console.log('\n=== B3: no biometric AVAILABLE indicator without a biometric unlock ===');
@@ -397,6 +403,51 @@ ok(/No messages yet/.test(rendered), 'the empty state now reads the honest "No m
     ok(findIn('CHANGELOG.md', '- Removed misleading UI: a false "Double Ratchet ACTIVE" panel and false', false).length === 0
       && findIn('CHANGELOG.md', '- Removed misleading UI: a false "Double Ratchet ACTIVE" panel and false; now with Double Ratchet', false).length > 0,
       'the CHANGELOG allowance matches one exact line and nothing else');
+  }
+
+  console.log('\n=== H3: no surface promises a larger file than FileTransfer accepts ===');
+  {
+    // The enforced ceiling, read from the module itself (FT1: the whole file
+    // is held in memory until it completes).
+    const vm = require('vm');
+    const ctx = { console, crypto: require('crypto').webcrypto, TextEncoder, TextDecoder, URL, Blob };
+    ctx.window = ctx;
+    vm.runInNewContext(fs.readFileSync(path.join(repoRoot, 'src', 'p2p', 'file-transfer.js'), 'utf8'), ctx);
+    const LIMIT = ctx.FileTransfer && ctx.FileTransfer.LIMITS && ctx.FileTransfer.LIMITS.maxFileBytes;
+    ok(Number.isInteger(LIMIT) && LIMIT > 0, `control: FileTransfer.LIMITS.maxFileBytes read from the module (${LIMIT} bytes)`);
+    const { execFileSync } = require('child_process');
+    const tracked = (spec) => execFileSync('git', ['ls-files', '-z', '--', spec], { cwd: repoRoot }).toString('utf8').split('\0').filter(Boolean);
+    const SURFACES = [...new Set([...tracked('*.md'), 'setup.html', '404.html', 'index.html', 'landing.html', ...tracked('src/license').filter((f) => f.endsWith('.js'))])];
+    const UNIT = { TB: 1e12, TiB: 2 ** 40, GB: 1e9, GiB: 2 ** 30, MB: 1e6, MiB: 2 ** 20 };
+    // A size on a line about files or transfers, larger than the module accepts.
+    const oversize = (text) => {
+      const found = [];
+      text.split('\n').forEach((line, i) => {
+        if (!/file|transfer|upload|attach/i.test(line)) return;
+        for (const m of line.matchAll(/(\d+(?:\.\d+)?)\s?(TB|TiB|GB|GiB|MB|MiB)\b/g)) {
+          if (Number(m[1]) * UNIT[m[2]] > LIMIT) found.push(`${m[0]}@${i + 1}`);
+        }
+      });
+      return found;
+    };
+    const atLimit = `${LIMIT / 2 ** 20} MiB`;
+    ok(oversize('<li>File transfer up to 2GB</li>').length === 1 && oversize(`<li>File transfer up to ${atLimit}</li>`).length === 0,
+      `control: "up to 2GB" is caught; "up to ${atLimit}" (exactly the limit) is not`);
+    let scanned = 0;
+    for (const rel of SURFACES) {
+      if (!fs.existsSync(path.join(repoRoot, rel))) { console.log(`  - skipped: ${rel} is not in this checkout — not scanned`); continue; }
+      scanned++;
+      const text = readScanned(repoRoot, rel);
+      const found = oversize(text);
+      assertAbsent({
+        channel: `transfer-size scan of ${rel}`,
+        controlMessage: `a planted "File transfer up to 2GB" in a copy of ${rel} is found`,
+        control: () => oversize(text + '\nFile transfer up to 2GB\n').length === found.length + 1,
+        absent: () => found.length === 0,
+        message: `${rel}: promises no file larger than ${atLimit}${found.length ? ` (found: ${found.join(', ')})` : ''}`,
+      });
+    }
+    ok(scanned >= 30, `scanned ${scanned} surfaces`);
   }
 
   console.log(`\nResults: ${pass} passed, ${fail} failed`);

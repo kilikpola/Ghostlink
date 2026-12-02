@@ -200,7 +200,7 @@ function qrEncode(text) {
 
   const size = version * 4 + 17;
   const ecInfo = VERSION_EC_M[version];
-  const [totalCW, ecPerBlock, g1Blocks, g1DataCW, g2Blocks, g2DataCW] = ecInfo;
+  const [, ecPerBlock, g1Blocks, g1DataCW, g2Blocks, g2DataCW] = ecInfo;
   const totalDataCW = g1Blocks * g1DataCW + g2Blocks * g2DataCW;
 
   // ── Encode data bits ─────────────────────────────────────────────
@@ -1208,7 +1208,6 @@ function decodeQRFromImageData(imageData) {
   const estimatedModules = Math.round(distTR / moduleSize) + 7;
   const version = Math.max(1, Math.min(10, Math.round((estimatedModules - 17) / 4)));
   const moduleCount = version * 4 + 17;
-  const correctedModuleSize = distTR / (moduleCount - 7);
 
   // ── Sample the QR grid ───────────────────────────────────────────
 
@@ -1254,7 +1253,6 @@ function decodeQRFromImageData(imageData) {
 
   // Try to match against known format info values
   let detectedMask = -1;
-  let detectedEC = -1;
   const FORMAT_TABLE = [];
   // Generate format info for all EC levels and mask patterns
   // EC level bits: L=01, M=00, Q=11, H=10
@@ -1282,7 +1280,6 @@ function decodeQRFromImageData(imageData) {
     while (diff) { dist += diff & 1; diff >>= 1; }
     if (dist < bestDist) {
       bestDist = dist;
-      detectedEC = entry.ec;
       detectedMask = entry.mask;
     }
   }
@@ -1397,7 +1394,7 @@ function decodeQRFromImageData(imageData) {
   const ecInfo = VERSION_EC_M[version];
   if (!ecInfo) return null;
 
-  const [totalCW, ecPerBlock, g1Blocks, g1DataCW, g2Blocks, g2DataCW] = ecInfo;
+  const [, ecPerBlock, g1Blocks, g1DataCW, g2Blocks, g2DataCW] = ecInfo;
   const totalBlocks = g1Blocks + g2Blocks;
   const totalDataCW = g1Blocks * g1DataCW + g2Blocks * g2DataCW;
 

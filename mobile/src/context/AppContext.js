@@ -475,6 +475,16 @@ function AppProvider({children}) {
       failed.push('storage key');
     }
 
+    // The app lock guarded this identity: it goes with it (keychain items).
+    try {
+      const {save: saveAppLock} = await import('../utils/app-lock');
+      await saveAppLock(null);
+      cleared.push('app lock');
+    } catch (err) {
+      console.warn('[AppContext] wipe: app lock failed:', err);
+      failed.push('app lock');
+    }
+
     // The part that actually matters.
     try {
       // clearKeys is a member of CryptoEngine (the default export), not a

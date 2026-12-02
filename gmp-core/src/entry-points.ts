@@ -50,8 +50,17 @@ export function storagePeerManagerOptions({ seedPhrase }: { seedPhrase: string }
  * `ratchets` (a sealed store anchored in safeStorage, or memory-only with its
  * reason when the keyring is not usable); without it the node refuses to start.
  */
-export function electronManagerOptions({ seedPhrase, ratchets }: { seedPhrase: string; ratchets?: unknown }): Record<string, unknown> {
-  return { seedPhrase, ratchetCapable: true, ...(ratchets !== undefined ? { ratchets } : {}) };
+export function electronManagerOptions({ seedPhrase, ratchets, env = process.env }: { seedPhrase: string; ratchets?: unknown; env?: Env }): Record<string, unknown> {
+  return {
+    seedPhrase,
+    ratchetCapable: true,
+    ...(ratchets !== undefined ? { ratchets } : {}),
+    // H3: no local metrics server in the desktop client by default. It served
+    // /metrics and POST /rotate-key on 127.0.0.1:9090 to anything local that
+    // passed its Host/Origin checks. Hosts (public peer, relay, storage) and
+    // the CLI node keep it. GMP_METRICS_PORT in the environment still wins.
+    ...(env.GMP_METRICS_PORT === undefined ? { GMP_METRICS_PORT: 0 } : {}),
+  };
 }
 
 /**

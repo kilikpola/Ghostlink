@@ -355,7 +355,7 @@ function IncomingCallOverlay({peerName, isVideo, onAccept, onReject}) {
 
 export default function CallScreen({route, navigation}) {
   const {theme} = useTheme();
-  const {peers, identity} = useApp();
+  const {peers} = useApp();
 
   // Route params
   const peerId = route?.params?.peer || null;
@@ -373,8 +373,6 @@ export default function CallScreen({route, navigation}) {
   const [isFrontCamera, setIsFrontCamera] = useState(true);
   const [isScreenSharing, setIsScreenSharing] = useState(false);
   const [showControls, setShowControls] = useState(true);
-  const [localStreamUrl, setLocalStreamUrl] = useState(null);
-  const [remoteStreamUrl, setRemoteStreamUrl] = useState(null);
 
   const durationRef = useRef(null);
   const controlsTimeout = useRef(null);

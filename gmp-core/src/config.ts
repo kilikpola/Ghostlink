@@ -139,6 +139,8 @@ const OPTION_ALIASES: Record<string, ConfigKey> = {
   bootstrapDialStaggerMs: 'GMP_BOOTSTRAP_DIAL_STAGGER_MS',
   lanBootstrapAny: 'GMP_LAN_BOOTSTRAP_ANY',
   rebootstrapBackoffInitialMs: 'GMP_REBOOTSTRAP_BACKOFF_INITIAL_MS',
+  hostLinkIntervalMs: 'GMP_HOST_LINK_INTERVAL_MS',
+  hostLinkMaxBackoffMs: 'GMP_HOST_LINK_MAX_BACKOFF_MS',
   rateLimitWindowMs: 'GMP_RATE_LIMIT_WINDOW_MS',
   rateLimitMaxGlobal: 'GMP_RATE_LIMIT_MAX_GLOBAL',
   inboundRatePerMinute: 'GMP_INBOUND_RATE_PER_MINUTE',

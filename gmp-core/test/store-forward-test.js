@@ -538,7 +538,9 @@ function testNoTimersInPath() {
     region("msg.type === 'sf-stored' || msg.type === 'sf-delivered'", "} else if (msg.type === 'external-address')"),
     region("bridgeConn.on('sf-state'", "\n      });"),
     region('sendStored(peerId, localId, dataObj) {', 'sendOnChannel(peerId, channelName, dataObj) {'),
-    region('const offline = !conn || !dcConnected;', 'conn.sendPresence(peerId'),
+    // Ends at the live send: the typing frame that used to follow it now goes
+    // through the typing notifier (A1b), so it no longer marks the end.
+    region('const offline = !conn || !dcConnected;', 'conn.sendMessage(peerId, {'),
   ];
   assert(uiParts.every((r) => r !== null) && uiParts.every((r) => !/setTimeout|setInterval/.test(r)),
     'UI: the offline send path, the sf-state handler and the bridge-event branch contain no timer');

@@ -41,7 +41,7 @@ async function delay(ms) {
   return new Promise(resolve => setTimeout(resolve, ms));
 }
 
-const tempCachePath = path.join(__dirname, 'data', 'temp-peer-exchange-cache.json');
+const tempCachePath = path.join(process.env.GMP_DATA_DIR, 'temp-peer-exchange-cache.json');
 
 function cleanTempCache() {
   if (fs.existsSync(tempCachePath)) {
@@ -81,8 +81,8 @@ async function runTests() {
 async function testAutomaticQuery() {
   console.log('\n=== Test 1: Automatic Query on Connection ===');
 
-  const nodeA = createGMPNode({ port: 49950, peerCachePath: tempCachePath });
-  const nodeB = createGMPNode({ port: 49951, peerCachePath: tempCachePath });
+  const nodeA = createGMPNode({ port: 0, peerCachePath: tempCachePath });
+  const nodeB = createGMPNode({ port: 0, peerCachePath: tempCachePath });
 
   await nodeA.loadIdentity('peer exch automatic A');
   await nodeB.loadIdentity('peer exch automatic B');
@@ -97,7 +97,7 @@ async function testAutomaticQuery() {
     return originalHandle.call(this, link, msg);
   };
 
-  await nodeB.dial('127.0.0.1', 49950);
+  await nodeB.dial('127.0.0.1', nodeA.port);
 
   // PEER_REQUEST should be sent after 500ms
   await delay(800);
@@ -111,7 +111,7 @@ async function testAutomaticQuery() {
 async function testFilterAndLimitResponses() {
   console.log('\n=== Test 2: Filter and Limit Responses ===');
 
-  const nodeA = createGMPNode({ port: 49952, peerCachePath: tempCachePath });
+  const nodeA = createGMPNode({ port: 0, peerCachePath: tempCachePath });
   await nodeA.loadIdentity('peer exch filter A');
 
   // Populate cache with multiple entries (some direct within 24h, some direct old)
@@ -143,7 +143,7 @@ async function testFilterAndLimitResponses() {
 async function testRequestRateLimiting() {
   console.log('\n=== Test 3: Request Rate Limiting ===');
 
-  const nodeA = createGMPNode({ port: 49954, peerCachePath: tempCachePath });
+  const nodeA = createGMPNode({ port: 0, peerCachePath: tempCachePath });
   await nodeA.loadIdentity('peer exch limit A');
 
   let responseCount = 0;
@@ -169,7 +169,7 @@ async function testRequestRateLimiting() {
 async function testCandidatePoolPopulation() {
   console.log('\n=== Test 4: Candidate Pool Population ===');
 
-  const nodeA = createGMPNode({ port: 49956, peerCachePath: tempCachePath });
+  const nodeA = createGMPNode({ port: 0, peerCachePath: tempCachePath });
   await nodeA.loadIdentity('peer exch cand A');
 
   const mockLink = {

@@ -18,6 +18,7 @@ const {
   safeStorage,
   session,
   shell,
+  systemPreferences,
 } = require('electron');
 const path = require('path');
 const fs = require('fs');
@@ -30,8 +31,8 @@ const Store = require('electron-store');
 // without it, so another local process or user cannot drive this node. Held in
 // memory only — never written to a URL, localStorage, file, or log.
 const bridgeAuthToken = crypto.randomBytes(32).toString('hex');
-const { createTray, updateBadge, flashTray, destroyTray } = require('./tray');
-const { initUpdater, updateReady, quitAndInstall } = require('./updater');
+const { createTray, updateBadge, flashTray, destroyTray, setTrayIcon } = require('./tray');
+const AppIcons = require('./app-icons');
 const { getContactVaultKey, replaceContactVaultKey, secureStorageStatus } = require('./contact-key');
 const { ratchetSpecFor } = require('./ratchet-anchor');
 const { createSeedStore } = require('./seed-store');
@@ -129,6 +130,7 @@ const store = new Store({
     minimizeToTray: true,
     autoLaunch: false,
     mutedNotifications: false,
+    appIcon: AppIcons.DEFAULT,
   },
   // Obfuscation only (constant key); this store holds only non-secret prefs.
   encryptionKey: 'gl-desktop-cfg-v1', // light obfuscation for prefs
@@ -438,6 +440,25 @@ function setupIPC() {
   // local bridge WebSocket. Only this renderer (via the preload bridge) can read it.
   ipcMain.handle('bridge-token', () => bridgeAuthToken);
 
+  /* ── App icon variant (Settings → Appearance) ───────────────── */
+  ipcMain.handle('app-icon-get', () => ({ current: currentIconVariant(), variants: AppIcons.listForRenderer() }));
+  ipcMain.handle('app-icon-set', (_e, id) => {
+    if (!AppIcons.isVariant(id)) throw new Error('unknown app icon');
+    store.set('appIcon', id);
+    applyAppIcon();
+    return { current: id };
+  });
+  // App lock: Touch ID on macOS (Windows Hello and Linux have no Electron API).
+  // The lock is a screen lock in the renderer; this only asks the OS whether
+  // the person at the keyboard can pass the device's fingerprint check.
+  const touchIdReady = () => process.platform === 'darwin' &&
+    typeof systemPreferences.canPromptTouchID === 'function' && systemPreferences.canPromptTouchID();
+  ipcMain.handle('app-lock-touchid-available', () => touchIdReady());
+  ipcMain.handle('app-lock-touchid', async () => {
+    if (!touchIdReady()) return false;
+    try { await systemPreferences.promptTouchID('unlock GhostLink'); return true; } catch (e) { return false; }
+  });
+
   // One source of truth for the fail-closed UI banner: is this device able to
   // protect secrets at rest at all? Used for both the seed and the contacts.
   // available/backend/reason, plus whether a sealed seed exists (no seed data).
@@ -506,16 +527,6 @@ function setupIPC() {
     await startGMPNode(seed);
     return { ok: true, seedPersisted, seedPersistError, secureStorage: secureStorageStatus(safeStorage) };
   });
-
-  /* ── Auto-update trigger ────────────────────────────────────── */
-  ipcMain.on('install-update', () => {
-    // Only flag the quit when an update is actually installed; otherwise a
-    // stray call left isQuitting set and the window stopped hiding to tray.
-    if (updateReady()) {
-      isQuitting = true;
-      quitAndInstall();
-    }
-  });
 }
 
 /* ═══════════════════════════════════════════════════════════════
@@ -554,7 +565,39 @@ function setAutoLaunch(enabled) {
    HELPERS
    ═══════════════════════════════════════════════════════════════ */
 
+/** The stored variant, or the default if the stored value is not a listed one. */
+function currentIconVariant() {
+  const id = store.get('appIcon');
+  return AppIcons.isVariant(id) ? id : AppIcons.DEFAULT;
+}
+
+/**
+ * The chosen variant at `size` px; Classic (and any missing file) is the
+ * shipped icon, exactly as before variants existed.
+ */
+function variantIcon(size) {
+  const id = currentIconVariant();
+  if (id !== AppIcons.DEFAULT) {
+    const f = AppIcons.file(id, size);
+    if (fs.existsSync(f)) return nativeImage.createFromPath(f);
+  }
+  return null;
+}
+
+/** Puts the chosen variant on the window, the tray and the macOS dock. */
+function applyAppIcon() {
+  const big = variantIcon(512) || getShippedIcon();
+  if (mainWindow && !mainWindow.isDestroyed() && process.platform !== 'darwin') mainWindow.setIcon(variantIcon(256) || getShippedIcon());
+  if (process.platform === 'darwin') app.dock?.setIcon(big);
+  const small = variantIcon(32);
+  if (tray) setTrayIcon(tray, small ? small.resize({ width: 16, height: 16 }) : null);
+}
+
 function getAppIcon() {
+  return variantIcon(256) || getShippedIcon();
+}
+
+function getShippedIcon() {
   const iconName =
     process.platform === 'win32' ? 'icon.ico' :
     process.platform === 'darwin' ? 'icon.icns' : 'icon.png';
@@ -614,11 +657,11 @@ app.whenReady().then(async () => {
     isQuitting = true;
     app.quit();
   });
+  // The window was created with the chosen icon; tray and dock follow it.
+  if (currentIconVariant() !== AppIcons.DEFAULT) applyAppIcon();
 
-  // Auto-updater (non-blocking)
-  if (!IS_DEV) {
-    initUpdater(mainWindow);
-  }
+  // No auto-updater: GhostLink does not update itself or contact an update
+  // feed (removed for RC1). New versions are on the project's releases page.
 
   // Set auto-launch from saved preference
   if (store.get('autoLaunch')) {

@@ -41,8 +41,8 @@ async function delay(ms) {
   return new Promise(resolve => setTimeout(resolve, ms));
 }
 
-const tempCacheAPath = path.join(__dirname, 'data', 'temp-clock-cache-A.json');
-const tempCacheBPath = path.join(__dirname, 'data', 'temp-clock-cache-B.json');
+const tempCacheAPath = path.join(process.env.GMP_DATA_DIR, 'temp-clock-cache-A.json');
+const tempCacheBPath = path.join(process.env.GMP_DATA_DIR, 'temp-clock-cache-B.json');
 
 function cleanTempFiles() {
   for (const f of [tempCacheAPath, tempCacheBPath]) {
@@ -88,8 +88,8 @@ async function testClockSkewDetection() {
   cleanTempFiles();
 
   // Set timestampWindowMs to 10 minutes so 6 minutes skew is allowed but triggers the warning event
-  const nodeA = createGMPNode({ port: 49910, peerCachePath: tempCacheAPath, disableBootstrap: true, timestampWindowMs: 10 * 60 * 1000 });
-  const nodeB = createGMPNode({ port: 49911, peerCachePath: tempCacheBPath, disableBootstrap: true, timestampWindowMs: 10 * 60 * 1000 });
+  const nodeA = createGMPNode({ port: 0, peerCachePath: tempCacheAPath, disableBootstrap: true, timestampWindowMs: 10 * 60 * 1000 });
+  const nodeB = createGMPNode({ port: 0, peerCachePath: tempCacheBPath, disableBootstrap: true, timestampWindowMs: 10 * 60 * 1000 });
 
   await nodeA.loadIdentity('clock A');
   await nodeB.loadIdentity('clock B');
@@ -109,7 +109,7 @@ async function testClockSkewDetection() {
 
   let link;
   try {
-    const res = await nodeA.dial('127.0.0.1', 49911);
+    const res = await nodeA.dial('127.0.0.1', nodeB.port);
     link = res.link;
   } catch (e) {
     console.error('Dial failed:', e);
@@ -130,8 +130,8 @@ async function testTimestampOutsideWindowRejected() {
   cleanTempFiles();
 
   // Enforce default 2-minute window (120,000 ms)
-  const nodeA = createGMPNode({ port: 49922, peerCachePath: tempCacheAPath, disableBootstrap: true });
-  const nodeB = createGMPNode({ port: 49923, peerCachePath: tempCacheBPath, disableBootstrap: true });
+  const nodeA = createGMPNode({ port: 0, peerCachePath: tempCacheAPath, disableBootstrap: true });
+  const nodeB = createGMPNode({ port: 0, peerCachePath: tempCacheBPath, disableBootstrap: true });
 
   await nodeA.loadIdentity('clock A 2');
   await nodeB.loadIdentity('clock B 2');
@@ -144,7 +144,7 @@ async function testTimestampOutsideWindowRejected() {
 
   let dialFailed = false;
   try {
-    await nodeA.dial('127.0.0.1', 49923);
+    await nodeA.dial('127.0.0.1', nodeB.port);
   } catch (e) {
     dialFailed = true;
   }
@@ -161,8 +161,8 @@ async function testTimestampWithinWindowAccepted() {
   console.log('\n=== Test 3: Timestamp Within 2-minute Window Accepted ===');
   cleanTempFiles();
 
-  const nodeA = createGMPNode({ port: 49924, peerCachePath: tempCacheAPath, disableBootstrap: true });
-  const nodeB = createGMPNode({ port: 49925, peerCachePath: tempCacheBPath, disableBootstrap: true });
+  const nodeA = createGMPNode({ port: 0, peerCachePath: tempCacheAPath, disableBootstrap: true });
+  const nodeB = createGMPNode({ port: 0, peerCachePath: tempCacheBPath, disableBootstrap: true });
 
   await nodeA.loadIdentity('clock A 3');
   await nodeB.loadIdentity('clock B 3');
@@ -175,7 +175,7 @@ async function testTimestampWithinWindowAccepted() {
 
   let link;
   try {
-    const res = await nodeA.dial('127.0.0.1', 49925);
+    const res = await nodeA.dial('127.0.0.1', nodeB.port);
     link = res.link;
   } catch (e) {
     console.error('Dial failed:', e);

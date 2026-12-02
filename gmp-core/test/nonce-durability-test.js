@@ -41,7 +41,7 @@ function assertEqual(actual, expected, message) {
 }
 
 const SEED = 'durability test seed phrase';
-const statePath = path.join(__dirname, 'data', 'temp-durability-nonce.json');
+const statePath = path.join(process.env.GMP_DATA_DIR, 'temp-durability-nonce.json');
 /** The key-scoped claim log path (mirrors ClaimLog.scopedPath). */
 function claimsPathFor(stateFile, seed) {
   const key = crypto.pbkdf2Sync(seed, 'ghostlink-nonce-store-v1', 100000, 32, 'sha256');

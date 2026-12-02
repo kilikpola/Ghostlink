@@ -29,6 +29,11 @@ fs.writeFileSync(preloadFile, `
     window.localStorage.setItem('gl_verified_contacts', JSON.stringify({ zzz: true }));
     window.localStorage.setItem('gl_fragment_meta', JSON.stringify([{ id: 1, peerName: 'Eve', peerId: 'z'.repeat(128) }]));
     window.localStorage.setItem('gl_vault_key', 'ff'.repeat(32)); // removed LocalVault key; migration must delete it
+    // Removed Yggdrasil side-transport settings; migration must delete both.
+    window.localStorage.setItem('gl_yggdrasil_enabled', 'true');
+    window.localStorage.setItem('gl_yggdrasil_address', '200:1111:2222:3333:4444:5555:6666:7777');
+    // Control: a key no migration touches must survive, so "absent" above is meaningful.
+    window.localStorage.setItem('gl_migration_probe_control', 'kept');
   } catch (e) {}
   window.ghostlink = {
     isElectron: true,
@@ -38,8 +43,7 @@ fs.writeFileSync(preloadFile, `
     // stubs the app may call during mount:
     gmp: { start: async () => ({ ok: true }) },
     saveFile: async () => true, openFile: async () => null,
-    onDeepLink: () => () => {}, onUpdateAvailable: () => () => {}, onUpdateDownloaded: () => () => {},
-    onUpdateError: () => () => {}, onTrayAction: () => () => {},
+    onDeepLink: () => () => {}, onTrayAction: () => () => {},
     notify: () => {}, setBadgeCount: () => {}, minimize:()=>{}, maximize:()=>{}, close:()=>{},
   };
 `);
@@ -74,6 +78,9 @@ app.whenReady().then(async () => {
       verifiedSealed: (() => { const r = localStorage.getItem('gl_verified_contacts'); return r == null ? 'absent' : r.startsWith('gl-sealed:v1:'); })(),
       fragMetaHasPlaintextEve: (localStorage.getItem('gl_fragment_meta')||'').includes('Eve'),
       vaultKeyPresent: localStorage.getItem('gl_vault_key') != null,
+      yggEnabledPresent: localStorage.getItem('gl_yggdrasil_enabled') != null,
+      yggAddressPresent: localStorage.getItem('gl_yggdrasil_address') != null,
+      migrationControlPresent: localStorage.getItem('gl_migration_probe_control') === 'kept',
     };
   })()`);
   process.stdout.write('LOGS ' + JSON.stringify(logs.slice(0,15)) + '\n'); process.stdout.write('PROBE ' + JSON.stringify(probe) + '\n');

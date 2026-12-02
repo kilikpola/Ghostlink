@@ -119,12 +119,6 @@ function formatFileSize(bytes) {
   return (bytes / 1073741824).toFixed(2) + ' GB';
 }
 
-function formatVoiceDuration(seconds) {
-  const m = Math.floor(seconds / 60);
-  const s = Math.floor(seconds % 60);
-  return `${m}:${String(s).padStart(2, '0')}`;
-}
-
 function groupMessagesByDay(messages) {
   const groups = [];
   let currentDay = null;

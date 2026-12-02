@@ -86,7 +86,7 @@ function testPrecedence() {
   const emptyEnv = resolveConfig({ env: { GMP_PORT: '' } });
   assertEqual(emptyEnv.config.GMP_PORT, DEFAULTS.GMP_PORT, 'empty env number is refused (was silently 0)');
 
-  const badFile = resolveConfig({ file: { GMP_LOG_TO_FILE: 'yes', GMP_PORT: 'abc' }, env: { GMP_PORT: '5000' } });
+  const badFile = resolveConfig({ file: { GMP_LOG_TO_FILE: 'yes', GMP_PORT: 'abc' }, env: { GMP_PORT: '5000' } }); // port-literal: config parsing only, nothing binds
   assertEqual(badFile.config.GMP_LOG_TO_FILE, false, 'invalid file boolean is skipped');
   assertEqual(badFile.config.GMP_PORT, 5000, 'env still applies over an invalid file value');
   assertEqual(badFile.issues.filter((i) => i.source === 'file').length, 2, 'both invalid file values are reported');
@@ -105,7 +105,7 @@ function testPrecedence() {
   assertEqual(types.config.GMP_LOG_TO_FILE, false, 'env boolean other than true/1 is false (unchanged)');
   assertEqual(types.config.GMP_LOG_LEVEL, 'DEBUG', 'log level is case-insensitive');
 
-  const lan = resolveConfig({ env: { GMP_LAN_DISCOVERY: 'false', GMP_LAN_DISCOVERY_PORT: '50000' } });
+  const lan = resolveConfig({ env: { GMP_LAN_DISCOVERY: 'false', GMP_LAN_DISCOVERY_PORT: '50000' } }); // port-literal: config parsing only, nothing binds
   assertEqual(lan.config.GMP_LAN_DISCOVERY, false, 'GMP_LAN_DISCOVERY=false is parsed (was never read)');
   assertEqual(lan.config.GMP_LAN_DISCOVERY_PORT, 50000, 'GMP_LAN_DISCOVERY_PORT is parsed');
   assert(!('GMP_LAN_DISCOVERY' in resolveConfig().config), 'LAN keys are absent unless configured');
@@ -183,7 +183,7 @@ async function testOptionMatrix() {
 
   const cfg = {
     ...DEFAULTS,
-    GMP_PORT: 40123,
+    GMP_PORT: 40123, // port-literal: memory transport, the node never listens
     GMP_MIN_PEERS: 7,
     GMP_HELLO_TIMEOUT_MS: 11111,
     GMP_HANDSHAKE_TIMEOUT_MS: 12222,
@@ -196,6 +196,8 @@ async function testOptionMatrix() {
     GMP_BOOTSTRAP_PX_TIMEOUT_MS: 1002,
     GMP_BOOTSTRAP_DIAL_TIMEOUT_MS: 4001,
     GMP_BOOTSTRAP_DIAL_STAGGER_MS: 501,
+    GMP_HOST_LINK_INTERVAL_MS: 61111,
+    GMP_HOST_LINK_MAX_BACKOFF_MS: 901111,
     GMP_LAN_BOOTSTRAP_ANY: true,
     GMP_REBOOTSTRAP_BACKOFF_INITIAL_MS: 30111,
     GMP_RATE_LIMIT_WINDOW_MS: 61111,
@@ -242,7 +244,7 @@ async function testOptionMatrix() {
     GMP_SF_DECOY_CHANNELS: 3,
     GMP_SF_CURSOR_QUANTUM_MS: 60001,
     GMP_LAN_DISCOVERY: false,
-    GMP_LAN_DISCOVERY_PORT: 50001,
+    GMP_LAN_DISCOVERY_PORT: 50001, // port-literal: read back from options, discovery is off
     GMP_LAN_DISCOVERY_GROUP: '239.255.42.100',
   };
   // isPublicPeer only so the binding rate limiter (the one consumer of the
@@ -266,6 +268,8 @@ async function testOptionMatrix() {
     GMP_BOOTSTRAP_PX_TIMEOUT_MS: [() => node.bootstrap.peerExchangeTimeoutMs],
     GMP_BOOTSTRAP_DIAL_TIMEOUT_MS: [() => node.bootstrap.dialTimeoutMs],
     GMP_BOOTSTRAP_DIAL_STAGGER_MS: [() => node.bootstrap.dialStaggerMs],
+    GMP_HOST_LINK_INTERVAL_MS: [() => node.hostLinks.opts.intervalMs],
+    GMP_HOST_LINK_MAX_BACKOFF_MS: [() => node.hostLinks.opts.maxBackoffMs],
     GMP_LAN_BOOTSTRAP_ANY: [() => node.bootstrap.lanAny],
     GMP_REBOOTSTRAP_BACKOFF_INITIAL_MS: [() => node.bootstrap.rebootstrapBackoffInitialMs],
     GMP_RATE_LIMIT_WINDOW_MS: [() => node.forwardRateLimitWindowMs],
@@ -340,10 +344,10 @@ function testExplicitBeatsConfig() {
   console.log('\n=== Test 4: explicit GMPNode options beat the config ===');
 
   const node = createGMPNode({
-    config: { ...DEFAULTS, GMP_PORT: 40001, GMP_MIN_PEERS: 7, GMP_TIMESTAMP_WINDOW_MS: 130000, GMP_FORWARD_RATE_LIMIT_PER_SOURCE: 501 },
+    config: { ...DEFAULTS, GMP_PORT: 40001, GMP_MIN_PEERS: 7, GMP_TIMESTAMP_WINDOW_MS: 130000, GMP_FORWARD_RATE_LIMIT_PER_SOURCE: 501 }, // port-literal: memory transport, never listens
     dataDir: freshDir(),
     transport: new MemoryTransport(),
-    port: 40002,
+    port: 40002, // port-literal: memory transport, never listens; the value is what is asserted
     minPeers: 2,
     timestampWindowMs: 60000,
     forwardRateLimitMax: 10,
@@ -400,7 +404,7 @@ async function testManager() {
       seedPhrase: 'config test manager seed phrase',
       GMP_MIN_PEERS: 6,
       GMP_PORT: 0,
-      GMP_METRICS_PORT: 47000 + Math.floor(Math.random() * 1000),
+      GMP_METRICS_PORT: 0, // metrics off (H3: no fixed or random-range ports in tests)
       dataDir,
       transport: new MemoryTransport(new MemoryNetwork()),
     });

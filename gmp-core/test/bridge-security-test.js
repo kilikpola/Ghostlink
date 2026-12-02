@@ -20,13 +20,13 @@ function assert(condition, message) {
 async function run() {
   console.log('=== Test: GMP Bridge Origin Security ===');
 
-  // Start bridge on test port 3009 (startBridge is async — must be awaited so the
-  // listener is bound and `wss` is defined before we connect / tear down).
-  const { wss } = await startBridge(null, 3009, '127.0.0.1', { allowTokenless: true });
+  // Start the bridge on an OS-chosen port (H3; startBridge is async — must be
+  // awaited so the listener is bound and `wss` is defined before we connect / tear down).
+  const { wss, port } = await startBridge(null, 0, '127.0.0.1', { allowTokenless: true });
 
   // Scenario 1: Allowed local origin (http://localhost:3000)
   const successPromise = new Promise((resolve) => {
-    const ws = new WebSocket('ws://localhost:3009', {
+    const ws = new WebSocket(`ws://localhost:${port}`, {
       headers: { origin: 'http://localhost:3000' }
     });
     ws.on('open', () => {
@@ -43,7 +43,7 @@ async function run() {
 
   // Scenario 2: Rejected non-localhost origin (http://malicious.com)
   const rejectPromise = new Promise((resolve) => {
-    const ws = new WebSocket('ws://127.0.0.1:3009', {
+    const ws = new WebSocket(`ws://127.0.0.1:${port}`, {
       headers: { origin: 'http://malicious.com' }
     });
     ws.on('open', () => {
@@ -60,7 +60,7 @@ async function run() {
 
   // Scenario 3: Allowed local file:// origin
   const filePromise = new Promise((resolve) => {
-    const ws = new WebSocket('ws://localhost:3009', {
+    const ws = new WebSocket(`ws://localhost:${port}`, {
       headers: { origin: 'file://' }
     });
     ws.on('open', () => {
@@ -78,7 +78,7 @@ async function run() {
   // Scenario 4: valid JSON that is not an object (`null`) must be answered
   // with an error, and the bridge must keep serving.
   const nullPromise = new Promise((resolve) => {
-    const ws = new WebSocket('ws://127.0.0.1:3009');
+    const ws = new WebSocket(`ws://127.0.0.1:${port}`);
     ws.on('open', () => ws.send('null'));
     ws.on('message', (data) => {
       const reply = JSON.parse(data.toString());

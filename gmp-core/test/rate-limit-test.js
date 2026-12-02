@@ -114,7 +114,7 @@ async function testHandshakeTimeout() {
   console.log('\n=== Test 3: Handshake Timeout ===');
 
   const nodeA = createGMPNode({
-    port: 49520,
+    port: 0,
     rateLimiter: new RateLimiter({
       helloTimeoutMs: 2000,
       handshakeTimeoutMs: 2000,
@@ -138,7 +138,7 @@ async function testHandshakeTimeout() {
 
   await new Promise(async (resolve) => {
     const socket = new net.Socket();
-    socket.connect(49520, '127.0.0.1', () => {
+    socket.connect(nodeA.port, '127.0.0.1', () => {
       console.log('  Raw TCP connection opened, not sending any data...');
     });
 
@@ -159,7 +159,7 @@ async function testRateLimitBeforeHandshake() {
   console.log('\n=== Test 4: Rate Limit Before Handshake Crypto ===');
 
   const nodeA = createGMPNode({
-    port: 49521,
+    port: 0,
     rateLimiter: new RateLimiter({
       ratePerMinute: 2,
       burst: 2,
@@ -182,9 +182,9 @@ async function testRateLimitBeforeHandshake() {
     connectionsCompleted++;
   });
 
-  const dialer = createGMPNode({ port: 49522 });
+  const dialer = createGMPNode({ port: 0 });
   await dialer.loadIdentity('rate limit handshake test dialer');
-  const dialResult = await dialer.dial('127.0.0.1', 49521);
+  const dialResult = await dialer.dial('127.0.0.1', nodeA.port);
   console.log('  Real connection established via dial()');
   await delay(300);
 
@@ -192,7 +192,7 @@ async function testRateLimitBeforeHandshake() {
 
   const socket2 = new net.Socket();
   await new Promise((resolve) => {
-    socket2.connect(49521, '127.0.0.1', resolve);
+    socket2.connect(nodeA.port, '127.0.0.1', resolve);
   });
   console.log('  Connection 2 opened (raw socket, will timeout)');
   await delay(2500);
@@ -202,7 +202,7 @@ async function testRateLimitBeforeHandshake() {
     socket3.on('close', resolve);
   });
   await new Promise((resolve) => {
-    socket3.connect(49521, '127.0.0.1', () => {
+    socket3.connect(nodeA.port, '127.0.0.1', () => {
       socket3.destroy();
     });
     socket3.on('close', resolve);

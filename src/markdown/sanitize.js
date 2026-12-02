@@ -3,7 +3,6 @@
 
   var ALLOWED_TAGS = ['strong', 'em', 'code', 'pre', 'del', 'blockquote', 'br', 'a'];
   var ALLOWED_ATTRS = ['href', 'target', 'rel'];
-  var BLOCK_TAGS = ['p', 'div', 'br', 'blockquote', 'pre', 'code', 'strong', 'em', 'del', 'a'];
   var DANGEROUS_PROTOCOLS = ['javascript:', 'data:', 'vbscript:', 'livescript:', 'mocha:', 'coffeescript:'];
   var DANGEROUS_ATTRS = [
     'onclick', 'oncontextmenu', 'oncopy', 'oncut', 'ondblclick',

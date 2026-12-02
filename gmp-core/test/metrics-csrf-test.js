@@ -23,9 +23,10 @@ async function main() {
   // /rotate-key reaches the handler and returns 503 "Node not running" — which
   // is exactly what we want: it proves the request passed the guard. A blocked
   // request returns 403/415 *before* the handler.
-  const PORT = 19099;
-  metrics.startServer(PORT);
-  await new Promise((r) => setTimeout(r, 150));
+  // An OS-chosen port (H3), read back once the server is listening.
+  metrics.startServer(0);
+  if (!metrics.server.listening) await new Promise((r) => metrics.server.once('listening', r));
+  const PORT = metrics.server.address().port;
 
   function request({method = 'POST', path = '/rotate-key', headers = {}, body = ''}) {
     return new Promise((resolve, reject) => {

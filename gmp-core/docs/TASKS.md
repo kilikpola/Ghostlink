@@ -296,7 +296,23 @@ keys was not verified.
 
 ## BLOCKING THE SECOND HOST: public peers do not redial each other (M6-1c-fix-3a)
 
-**Opened:** 2026-10-10. **Status:** BLOCKING — no second public peer may be
+**Opened:** 2026-10-10. **Status:** FIXED 2026-12-02 (src/host-link-keeper.ts,
+test/host-link-keeper-test.js) — no longer blocks a second host on these
+grounds. Evidence: with the keeper off, a killed host-host link stays down
+(the bug, as a control); with it on, re-linked 26 ms after the kill (bound
+2 × interval + dial timeout); a WARN `host-links not-linked` when a listed
+bootstrap host is unlinked and an info `relinked` when it is back; a dead
+listed host is retried with doubling backoff (6 tries in 3 s at a 100 ms
+interval instead of ~30) and gets one WARN, not one per try; an ordinary
+client never runs the keeper; it never dials itself or a listed host
+without the bootstrap role. Defaults: GMP_HOST_LINK_INTERVAL_MS 60000,
+GMP_HOST_LINK_MAX_BACKOFF_MS 900000 (0 turns it off). Metadata: it dials
+only hosts the operator listed, from a host the operator runs, over the
+same authenticated GMP link a bootstrap dial uses; nothing new is revealed.
+Not tested here: two real hosts on Railway (needs the second host).
+
+Original note (kept for the diagnosis):
+**Status (was):** BLOCKING — no second public peer may be
 added to public-peers.json until this is fixed and tested. Not a general open
 item: with one host it cannot happen; with two it eventually will, and then
 it is permanent until a restart.

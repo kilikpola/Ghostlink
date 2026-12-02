@@ -139,8 +139,8 @@ async function testAddressInUse() {
   console.log('\n=== Test 4: Double Listen Rejects (EADDRINUSE) ===');
 
   const network = new MemoryNetwork();
-  const nodeA = createGMPNode({ port: 40001, transport: new MemoryTransport(network) });
-  const nodeB = createGMPNode({ port: 40001, transport: new MemoryTransport(network) });
+  const nodeA = createGMPNode({ port: 40001, transport: new MemoryTransport(network) }); // port-literal: memory network, not an OS port
+  const nodeB = createGMPNode({ port: 40001, transport: new MemoryTransport(network) }); // port-literal: memory network, not an OS port
   await nodeA.loadIdentity('memory eaddrinuse seed a');
   await nodeB.loadIdentity('memory eaddrinuse seed b');
 

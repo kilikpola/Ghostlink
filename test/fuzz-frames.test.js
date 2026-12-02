@@ -14,12 +14,12 @@ if (process.argv[2] !== 'posthandshake') (async () => {
   const { TcpTransport } = await import('../gmp-core/dist/transport/tcp-transport.js');
   const os = require('os'), fs = require('fs'), path = require('path');
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gmp-fuzz-'));
-  const PORT = 31993;
   let seed; do { seed = crypto.randomBytes(32); } while (seed.every(b => b === 0));
-  const node = createGMPNode({ port: PORT, dataDir, derivedSeed: new Uint8Array(seed), transport: new TcpTransport(), disableBootstrap: true, lanDiscovery: false });
+  const node = createGMPNode({ port: 0, dataDir, derivedSeed: new Uint8Array(seed), transport: new TcpTransport(), disableBootstrap: true, lanDiscovery: false });
   node.on('error', () => {});
   await node.loadIdentityFromDerivedSeed();
   await node.listen();
+  const PORT = node.port; // OS-chosen (H3)
 
   const problems = [];
   process.on('unhandledRejection', (r) => problems.push('unhandledRejection: ' + (r && r.message || r)));
@@ -136,7 +136,7 @@ if (process.argv[2] === 'posthandshake') (async () => {
   let restartLogs = '';
   const origErr = console.error; console.error = (...a) => { restartLogs += a.join(' ') + '\n'; };
   try {
-    const B2 = createGMPNode({ port: 31997, dataDir: B.dataDir, derivedSeed: Bseed, transport: new TcpTransport(), disableBootstrap: true, lanDiscovery: false, config: { ...DEFAULTS, GMP_DEBUG_ASSERTS: 'true', GMP_RELAY_ENABLED: true, GMP_STORAGE_ENABLED: true } });
+    const B2 = createGMPNode({ port: 0, dataDir: B.dataDir, derivedSeed: Bseed, transport: new TcpTransport(), disableBootstrap: true, lanDiscovery: false, config: { ...DEFAULTS, GMP_DEBUG_ASSERTS: 'true', GMP_RELAY_ENABLED: true, GMP_STORAGE_ENABLED: true } });
     B2.on('error', () => {});
     await B2.loadIdentityFromDerivedSeed(); await B2.listen();
     await new Promise(r => setTimeout(r, 200));

@@ -266,7 +266,9 @@ async function scenarios(net) {
   const pubOf = Object.fromEntries(Object.entries(net.ids).map(([n, id]) => [id, keys[n].publicKeyHex]));
   const logsB = [];
   const ft = {};
-  const limits = { ackTimeoutMs: 1500 };
+  // resumeGraceMs: long enough for the GMP re-handshake after a link drop
+  // (~0.9 s here), short enough that scenario 2 (no reconnect) ends quickly.
+  const limits = { ackTimeoutMs: 1500, resumeGraceMs: 3000, resumePollMs: 200 };
   for (const n of ['B', 'A']) {
     ft[n] = new FileTransfer(net.pms[n], CryptoEngine, { getPeerPublicKey: (p) => pubOf[p], getPrivateKey: () => keys[n].keyPair.privateKey },
       { limits, log: { warn: (e, d) => { if (n === 'B') logsB.push({ e, ...d }); } } });
@@ -294,19 +296,52 @@ async function scenarios(net) {
     const order = events.filter(([, t]) => t === tid).map(([e]) => e).join(',');
     ok(order === 'receiver-complete,sender-sent', `control: delivered, "sent" follows the receiver's completion (${order})`);
   }
-  // 2. Disconnect mid-transfer.
+  // 2. Disconnect mid-transfer, and the peer does not come back within the
+  //    resume grace (E4): both sides give up, the receiver frees the slot.
   {
     let disconnected = false, outcome = null;
     const onProgress = ({ peerId }) => { if (!disconnected && peerId === A) { disconnected = true; net.disconnect('A', 'B'); } };
     ft.B.on('progress', onProgress);
-    try { await within(ft.A.sendFile(B, blob(4 * MiB)), 10000, 'send across a disconnect'); outcome = 'resolved'; } catch (e) { outcome = e.message; }
-    await sleep(300);
+    try { await within(ft.A.sendFile(B, blob(4 * MiB)), 15000, 'send across a disconnect'); outcome = 'resolved'; } catch (e) { outcome = e.message; }
+    await sleep(800);
     const aliceOpen = [...ft.B._transfers.keys()].filter((k) => k.startsWith(A + '\n')).length;
     ok(disconnected, 'control: the link went down mid-transfer');
-    ok(aliceOpen === 0, `the receiver freed the disconnected sender's slot (${aliceOpen} open)`);
-    ok(outcome !== 'resolved', `the sender reports a failure, not "sent" (${outcome})`);
+    ok(aliceOpen === 0, `the receiver freed the disconnected sender's slot after the grace (${aliceOpen} open)`);
+    ok(outcome !== 'resolved' && /did not come back/.test(outcome), `the sender reports why, not "sent" (${outcome})`);
     ft.B.off('progress', onProgress);
     await net.reconnect('A', 'B');
+  }
+  // 2b. E4: the link drops and comes back within the grace: the transfer
+  //     resumes where the receiver's chunks stop, and completes.
+  {
+    let disconnected = false, outcome = null, resumedFrom = null, sawDrop = false;
+    const statuses = [];
+    const onStatus = (s) => statuses.push(s.status);
+    const onProgress = ({ peerId, progress }) => {
+      if (!disconnected && peerId === A && progress >= 25) {
+        disconnected = true;
+        net.disconnect('A', 'B');
+        setTimeout(() => net.reconnect('A', 'B'), 500);
+      }
+    };
+    net.setDrop((f, from) => {
+      if (from === 'A' && f.type === 'file-resume') sawDrop = true;
+      if (from === 'A' && f.type === 'file-chunk' && sawDrop && resumedFrom === null) resumedFrom = f.chunkIndex;
+      return false;
+    });
+    ft.A.on('status', onStatus);
+    ft.B.on('progress', onProgress);
+    let got = null;
+    const onComplete = ({ peerId, file }) => { if (peerId === A) got = file; };
+    ft.B.on('complete', onComplete);
+    try { await within(ft.A.sendFile(B, blob(4 * MiB)), 20000, 'send across a reconnect'); outcome = 'resolved'; } catch (e) { outcome = e.message; }
+    net.setDrop(null);
+    ft.A.off('status', onStatus); ft.B.off('progress', onProgress); ft.B.off('complete', onComplete);
+    ok(disconnected, 'control: the link went down mid-transfer');
+    ok(outcome === 'resolved', `the transfer completed after the reconnect (${outcome})`);
+    ok(got && got.size === 4 * MiB, 'the receiver has the whole file');
+    ok(statuses.includes('paused') && statuses[statuses.length - 1] === 'sent', `sender status went through paused to sent (${statuses.join(' > ')})`);
+    ok(resumedFrom !== null && resumedFrom > 0, `it continued from chunk ${resumedFrom}, not from 0`);
   }  // 3. One peer's 16 never-finished transfers (last: the old receiver never frees them).
   {
     const keyHex = 'ab'.repeat(32);

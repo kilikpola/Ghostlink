@@ -464,7 +464,8 @@ Also:
 
 - **Code signing:** Windows Authenticode and Apple Developer ID plus
   notarization. After that, enable the publish step in `release.yml`.
-  `electron-updater` is a dependency, so auto-update must not be switched on
-  for unsigned builds.
+  There is no auto-updater (removed for RC1, with `"publish": null` in the
+  electron-builder config so no `app-update.yml` is generated). Any future
+  update check must be manual, opt-in, disclosed, and verify signatures.
 - Consider an automated smoke test: launch under `xvfb-run` in CI, wait for the
   window to load, and assert that the bridge port answers.

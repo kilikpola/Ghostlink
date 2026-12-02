@@ -48,7 +48,7 @@
 	<key>NSMicrophoneUsageDescription</key>
 	<string>GhostLink uses the microphone for voice and video calls.</string>
 	<key>NSFaceIDUsageDescription</key>
-	<string>GhostLink uses Face ID to unlock the key that protects your identity.</string>
+	<string>GhostLink uses Face ID to unlock the app, if you turn that on in App Lock, and the key that protects your identity.</string>
 	<key>UILaunchStoryboardName</key>
 	<string>LaunchScreen</string>
 	<key>UIRequiredDeviceCapabilities</key>

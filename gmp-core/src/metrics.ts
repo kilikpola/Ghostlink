@@ -176,7 +176,10 @@ class MetricsTracker {
 
   startServer(port?: number): void {
     if (this.server) return;
-    const metricsPort = port || config.GMP_METRICS_PORT || 9090;
+    // H3: `??`, not `||`. Port 0 used to fall through to 9090, so "0" in tests
+    // still bound 9090. Here 0 is an OS-chosen port; GMPNodeManager does not
+    // call this at all when its GMP_METRICS_PORT is 0 (metrics off).
+    const metricsPort = port ?? config.GMP_METRICS_PORT ?? 9090;
 
     this.server = http.createServer((req: http.IncomingMessage, res: http.ServerResponse) => {
       const remoteAddr = req.socket.remoteAddress;

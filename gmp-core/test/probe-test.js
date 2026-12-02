@@ -40,6 +40,10 @@ const { assertAbsent } = absenceAsserter(assert);
 const here = path.dirname(fileURLToPath(import.meta.url));
 const cli = path.join(here, '..', 'dist', 'cli.js');
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'gmp-probe-test-'));
+// The probes' own temp dirs go in a TMPDIR of this run's (H3): the leftover check
+// below lists it, and a concurrent run's probes are not in it.
+process.env.TMPDIR = path.join(tmp, 'tmpdir');
+fs.mkdirSync(process.env.TMPDIR);
 process.on('exit', () => { try { fs.rmSync(tmp, { recursive: true, force: true }); } catch { /* best effort */ } });
 
 async function freePort() {

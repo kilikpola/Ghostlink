@@ -311,7 +311,7 @@ async function testSeparationState() {
 
   const manager = new GMPNodeManager({
     seedPhrase: 'sep managed callee node', dataDir: path.join(tmp, 'mgr'), GMP_PORT: 0,
-    GMP_METRICS_PORT: 45500 + Math.floor(Math.random() * 400), GMP_MIN_PEERS: 1,
+    GMP_METRICS_PORT: 0, GMP_MIN_PEERS: 1,
     GMP_BOOTSTRAP_STAGE1_TIMEOUT_MS: 50, GMP_BOOTSTRAP_STAGE2_TIMEOUT_MS: 300,
     transport: new MemoryTransport(network),
   });

@@ -112,3 +112,31 @@ mobile/ios/*.ipa
 # already tracked stay tracked; new .md files need `git add -f`.
 *.md
 brag-output/
+
+# ── Secrets and signing material (never commit) ─────────────────────────────
+# Private keys and certificate bundles in every common format.
+*.key
+*.p12
+*.pfx
+*.p8
+*.jks
+*.keystore
+!mobile/android/app/debug.keystore
+*.mobileprovision
+*.provisionprofile
+id_rsa*
+id_ed25519*
+# Credential and token files.
+.npmrc
+.netrc
+credentials.json
+secrets.json
+*.secret
+*.secrets
+google-services.json
+GoogleService-Info.plist
+.railway/
+# Exported GhostLink backups: encrypted history, still personal data.
+*.ghostlink
+# Electron safeStorage / app data copied out for debugging.
+electron/userdata/

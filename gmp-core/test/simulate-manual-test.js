@@ -6,8 +6,8 @@ async function main() {
 
   // 1. Initialize both nodes
   console.log('[1/5] Initializing Node A (Initiator) and Node B (Responder)...');
-  const nodeA = createGMPNode({ port: 49501 });
-  const nodeB = createGMPNode({ port: 49502 });
+  const nodeA = createGMPNode({ port: 0 });
+  const nodeB = createGMPNode({ port: 0 });
 
   await nodeA.loadIdentity('simulation node A identity');
   await nodeB.loadIdentity('simulation node B identity');
@@ -15,13 +15,13 @@ async function main() {
   await nodeA.listen();
   await nodeB.listen();
 
-  console.log(`      Node A NodeID: ${Buffer.from(nodeA.identity.nodeId).toString('hex').slice(0, 16)}... listening on port 49501`);
-  console.log(`      Node B NodeID: ${Buffer.from(nodeB.identity.nodeId).toString('hex').slice(0, 16)}... listening on port 49502`);
+  console.log(`      Node A NodeID: ${Buffer.from(nodeA.identity.nodeId).toString('hex').slice(0, 16)}... listening on port nodeA.port`);
+  console.log(`      Node B NodeID: ${Buffer.from(nodeB.identity.nodeId).toString('hex').slice(0, 16)}... listening on port nodeB.port`);
 
   // 2. Perform mock address discovery (since no public peers are running, both force 127.0.0.1)
   console.log('\n[2/5] Mocking address discovery (forcing localhost)...');
-  const addrA = { address: '127.0.0.1', port: 49501 };
-  const addrB = { address: '127.0.0.1', port: 49502 };
+  const addrA = { address: '127.0.0.1', port: nodeA.port };
+  const addrB = { address: '127.0.0.1', port: nodeB.port };
   console.log(`      Node A observed address: ${addrA.address}:${addrA.port}`);
   console.log(`      Node B observed address: ${addrB.address}:${addrB.port}`);
 

@@ -43,21 +43,21 @@ function assertContains(haystack, needle, message) {
 async function testFastPathDirectConnection() {
   console.log('\n=== Test 1: Fast Path Direct Connection ===');
 
-  const nodeA = createGMPNode({ port: 49700 });
-  const nodeB = createGMPNode({ port: 49701 });
+  const nodeA = createGMPNode({ port: 0 });
+  const nodeB = createGMPNode({ port: 0 });
 
   await nodeA.loadIdentity('hole punch fast path node A');
   await nodeB.loadIdentity('hole punch fast path node B');
 
   await nodeA.listen();
-  console.log('  Node A listening on port 49700');
+  console.log(`  Node A listening on port ${nodeA.port}`);
 
   const startTime = Date.now();
   const result = await holePunchConnect({
     node: nodeB,
     peerNodeId: Buffer.from(nodeA.identity.nodeId).toString('hex'),
-    previouslyKnownAddress: { address: '127.0.0.1', port: 49700 },
-    peerObservedAddress: { address: '127.0.0.1', port: 49700 },
+    previouslyKnownAddress: { address: '127.0.0.1', port: nodeA.port },
+    peerObservedAddress: { address: '127.0.0.1', port: nodeA.port },
     attemptTimestamp: Date.now() + 5000, // Coordinated attempt is 5s away, but fast path should bypass this
     timeoutMs: 2000,
   });
@@ -76,14 +76,14 @@ async function testFastPathDirectConnection() {
 async function testCoordinatedSimultaneousOpen() {
   console.log('\n=== Test 2: Coordinated Simultaneous Open (Hole Punching) ===');
 
-  const nodeA = createGMPNode({ port: 49702 });
-  const nodeB = createGMPNode({ port: 49703 });
+  const nodeA = createGMPNode({ port: 0 });
+  const nodeB = createGMPNode({ port: 0 });
 
   await nodeA.loadIdentity('hole punch open node A');
   await nodeB.loadIdentity('hole punch open node B');
 
   await nodeA.listen();
-  console.log('  Node A listening on port 49702');
+  console.log(`  Node A listening on port ${nodeA.port}`);
 
   const attemptDelay = 1000;
   const attemptTimestamp = Date.now() + attemptDelay;
@@ -92,7 +92,7 @@ async function testCoordinatedSimultaneousOpen() {
   const result = await holePunchConnect({
     node: nodeB,
     peerNodeId: Buffer.from(nodeA.identity.nodeId).toString('hex'),
-    peerObservedAddress: { address: '127.0.0.1', port: 49702 },
+    peerObservedAddress: { address: '127.0.0.1', port: nodeA.port },
     attemptTimestamp,
     timeoutMs: 3000,
   });
@@ -111,9 +111,11 @@ async function testCoordinatedSimultaneousOpen() {
 async function testHolePunchFallbackOnFailure() {
   console.log('\n=== Test 3: Fallback trigger when hole punching fails ===');
 
-  const nodeB = createGMPNode({ port: 49704 });
+  const nodeB = createGMPNode({ port: 0 });
   await nodeB.loadIdentity('hole punch fallback client');
 
+  // A port nothing listens on: bound by the OS (:0), then released.
+  const closedPort = await new Promise((resolve) => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => resolve(port)); }); });
   const startTime = Date.now();
   let errorCaught = null;
 
@@ -122,7 +124,7 @@ async function testHolePunchFallbackOnFailure() {
     await holePunchConnect({
       node: nodeB,
       peerNodeId: 'some_random_peer_node_id_hex',
-      peerObservedAddress: { address: '127.0.0.1', port: 49705 },
+      peerObservedAddress: { address: '127.0.0.1', port: closedPort },
       attemptTimestamp: Date.now(),
       retryIntervalMs: 100,
       timeoutMs: 1000, // Short timeout
@@ -148,7 +150,7 @@ async function testHolePunchFallbackOnFailure() {
 async function testHolePunchMissingAddress() {
   console.log('\n=== Test 4: Missing address validation ===');
 
-  const nodeB = createGMPNode({ port: 49706 });
+  const nodeB = createGMPNode({ port: 0 });
   await nodeB.loadIdentity('hole punch missing address client');
 
   let errorCaught = null;
@@ -193,7 +195,7 @@ async function testPayloadRoundTrip() {
   const payload = {
     nodeId: '99ff5fce5aefed6cc0b842bab9f70b1fb041e4cfa5ec27e06e7dd079d231c68b601cabcd3aae2ec61f82358b4671c9d2faaa7f0eaedaec13ae1fabdd988363a6',
     address: '192.0.2.55',
-    port: 49501,
+    port: 49501, // port-literal: payload field for an encode/decode round trip, never bound
     natType: 'RESTRICTED_CONE',
     attemptTimestamp: Date.now() + 60000
   };

@@ -1,7 +1,7 @@
 (function(exports) {
   'use strict';
 
-  const { useState, useEffect, useRef } = React;
+  const { useState } = React;
 
   // Reusable Icon component matching index.html
   const I = ({ t, s = 20, c }) => {
@@ -115,7 +115,7 @@
       },
       transfer: {
         title: "Large File Transfer",
-        desc: "Send files up to 2GB. Free tier is capped at 25MB per file."
+        desc: "Send files up to 256 MiB. Free tier is capped at 25MB per file."
       },
       peers: {
         title: "Unlimited Peer Connections",

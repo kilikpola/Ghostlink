@@ -27,14 +27,14 @@ async function delay(ms) {
 async function testBasicBindingExchange() {
   console.log('\n=== Test 1: Basic Binding Query over localhost ===');
 
-  const nodeA = createGMPNode({ port: 49600, isPublicPeer: true });
-  const nodeB = createGMPNode({ port: 49601 });
+  const nodeA = createGMPNode({ port: 0, isPublicPeer: true });
+  const nodeB = createGMPNode({ port: 0 });
 
   await nodeA.loadIdentity('binding test seed public peer');
   await nodeB.loadIdentity('binding test seed client');
 
   await nodeA.listen();
-  console.log('  Public Peer listening on port 49600');
+  console.log(`  Public Peer listening on port ${nodeA.port}`);
 
   let bindingResponseReceived = null;
 
@@ -47,7 +47,7 @@ async function testBasicBindingExchange() {
     link.sendBindingRequest();
   });
 
-  const { link: clientLink } = await nodeB.dial('127.0.0.1', 49600);
+  const { link: clientLink } = await nodeB.dial('127.0.0.1', nodeA.port);
   await delay(500);
 
   assert(bindingResponseReceived !== null, 'Received BINDING_RESPONSE');
@@ -67,8 +67,8 @@ async function testBasicBindingExchange() {
 async function testPublicPeerQueryConsensus() {
   console.log('\n=== Test 2: queryPublicAddress with Consensus ===');
 
-  const nodeA = createGMPNode({ port: 49602, isPublicPeer: true });
-  const nodeB = createGMPNode({ port: 49603 });
+  const nodeA = createGMPNode({ port: 0, isPublicPeer: true });
+  const nodeB = createGMPNode({ port: 0 });
 
   await nodeA.loadIdentity('consensus test public peer');
   await nodeB.loadIdentity('consensus test client');
@@ -76,7 +76,7 @@ async function testPublicPeerQueryConsensus() {
   await nodeA.listen();
 
   const peerList = [
-    { address: '127.0.0.1', port: 49602 }
+    { address: '127.0.0.1', port: nodeA.port }
   ];
 
   const result = await queryPublicAddress(nodeB, peerList);
@@ -105,7 +105,7 @@ async function testStrictRateLimitingForBinding() {
   });
 
   const nodeA = createGMPNode({
-    port: 49604,
+    port: 0,
     isPublicPeer: true,
     bindingRateLimiter,
   });
@@ -121,17 +121,17 @@ async function testStrictRateLimitingForBinding() {
 
   // Open 2 connections from localhost
   const socket1 = new net.Socket();
-  await new Promise(resolve => socket1.connect(49604, '127.0.0.1', resolve));
+  await new Promise(resolve => socket1.connect(nodeA.port, '127.0.0.1', resolve));
   console.log('  Connection 1 opened');
 
   const socket2 = new net.Socket();
-  await new Promise(resolve => socket2.connect(49604, '127.0.0.1', resolve));
+  await new Promise(resolve => socket2.connect(nodeA.port, '127.0.0.1', resolve));
   console.log('  Connection 2 opened');
 
   // Third connection should be rejected by the binding rate limiter (bucket of 2)
   const socket3Closed = new Promise((resolve) => {
     const socket3 = new net.Socket();
-    socket3.connect(49604, '127.0.0.1', () => {
+    socket3.connect(nodeA.port, '127.0.0.1', () => {
       socket3.destroy();
     });
     socket3.on('close', resolve);
@@ -164,12 +164,12 @@ async function testEstablishedPeerExemption() {
 
   // Node B loads its identity properly: dialling needs the ephemeral source
   // loadIdentity builds, so a hand-assigned identity is refused.
-  const nodeB = createGMPNode({ port: 49606, rateLimiter: normalLimiter });
+  const nodeB = createGMPNode({ port: 0, rateLimiter: normalLimiter });
   const nodeBIdentity = await nodeB.loadIdentity('exemption test node B identity');
   const peerNodeIdHex = Buffer.from(nodeBIdentity.nodeId).toString('hex');
 
   const nodeA = createGMPNode({
-    port: 49605,
+    port: 0,
     isPublicPeer: true,
     establishedPeers: new Set([peerNodeIdHex]),
     bindingRateLimiter: bindingLimiter,
@@ -181,7 +181,7 @@ async function testEstablishedPeerExemption() {
 
 
   // Let Node B connect. Node B is established, so it should be exempted once handshake is complete
-  const { link: linkB } = await nodeB.dial('127.0.0.1', 49605);
+  const { link: linkB } = await nodeB.dial('127.0.0.1', nodeA.port);
   console.log('  Node B successfully connected and handshaked');
 
   await delay(200);
@@ -190,7 +190,7 @@ async function testEstablishedPeerExemption() {
   // allowing another connection (like an unestablished socket) to connect.
   const socket = new net.Socket();
   const socketConnected = new Promise((resolve, reject) => {
-    socket.connect(49605, '127.0.0.1', resolve);
+    socket.connect(nodeA.port, '127.0.0.1', resolve);
     socket.on('error', reject);
   });
 

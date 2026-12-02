@@ -25,6 +25,7 @@ import { GMPNodeManager } from '../dist/gmp-node-manager.js';
 import { LanDiscovery } from '../dist/lan-discovery.js';
 import { ghostAddressFromNodeId } from '../dist/ghost-address.js';
 import { absenceAsserter } from './helpers/assert-absent.mjs';
+import dgram from 'dgram';
 const { assertAbsent, assertAbsentAsync } = absenceAsserter(assert);
 
 let testsRun = 0;
@@ -59,9 +60,14 @@ async function waitFor(check, timeoutMs = 8000, intervalMs = 150) {
 
   // A dedicated port and group so this never collides with a real GhostLink
   // running on the developer's machine.
-  const discoveryPort = 49698;
+  // The discovery port is shared by both nodes, but chosen by the OS (H3), so
+  // parallel runs and a real GhostLink never share it.
+  const discoveryPort = await new Promise((resolve, reject) => {
+    const s = dgram.createSocket('udp4');
+    s.once('error', reject);
+    s.bind(0, () => { const { port } = s.address(); s.close(() => resolve(port)); });
+  });
   const discoveryGroup = '239.255.42.98';
-  const basePort = 49810;
 
   const options = {
     GMP_LAN_DISCOVERY: true,
@@ -72,8 +78,8 @@ async function waitFor(check, timeoutMs = 8000, intervalMs = 150) {
   // A test process defaults LAN discovery off, so a suite never beacons onto the
   // developer's network. Start the discovery services directly, on the dedicated
   // port and group above, so the mechanism itself is what gets tested.
-  const alice = new GMPNodeManager({ ...options, seedPhrase: 'lan discovery alice seed phrase', GMP_PORT: basePort });
-  const bob = new GMPNodeManager({ ...options, seedPhrase: 'lan discovery bob seed phrase', GMP_PORT: basePort + 1 });
+  const alice = new GMPNodeManager({ ...options, seedPhrase: 'lan discovery alice seed phrase', GMP_PORT: 0 });
+  const bob = new GMPNodeManager({ ...options, seedPhrase: 'lan discovery bob seed phrase', GMP_PORT: 0 });
 
   let aliceDiscovery = null;
   let bobDiscovery = null;
@@ -106,7 +112,7 @@ async function waitFor(check, timeoutMs = 8000, intervalMs = 150) {
       console.log('\n=== skipped ===');
       process.exit(0);
     }
-    assert(seen.port === basePort + 1, `alice sees bob's beacon (${seen.address}:${seen.port})`);
+    assert(seen.port === bob.node.port, `alice sees bob's beacon (${seen.address}:${seen.port})`);
     assert(!aliceDiscovery.getPeer(alice.getNodeId()), 'a node does not discover itself');
 
     console.log('\n[2] Discovery makes the address resolvable');

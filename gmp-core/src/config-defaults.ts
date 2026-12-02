@@ -32,6 +32,11 @@ export const DEFAULTS: Readonly<GMPConfig> = Object.freeze({
   /** Rung 2 may dial LAN peers this node has never met. Off: lan-discovery never introduces strangers. */
   GMP_LAN_BOOTSTRAP_ANY: false,
   GMP_REBOOTSTRAP_BACKOFF_INITIAL_MS: 30000,
+  // A listed bootstrap host keeps its links to the other listed bootstrap
+  // hosts (host-link-keeper.ts): checked every minute, a dead host retried
+  // with doubling backoff up to 15 minutes. 0 turns the keeper off.
+  GMP_HOST_LINK_INTERVAL_MS: 60000,
+  GMP_HOST_LINK_MAX_BACKOFF_MS: 900000,
   GMP_RATE_LIMIT_WINDOW_MS: 60000,
   /**
    * Global concurrent inbound connection cap. Provisional: sized for a 0.5 GB

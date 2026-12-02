@@ -2,9 +2,10 @@
  * A9 (docs/ROADMAP.md): message seal v2 = ECDH P-256 -> HKDF-SHA-256 ->
  * AES-256-GCM, instead of using the raw ECDH output as the AES key (v1).
  *
- * Compatibility is tested against the seal code of the last commit (git HEAD):
- * old peers keep receiving v1 until they announce `seal: 2`, and old envelopes
- * keep opening.
+ * Compatibility is tested against the v1 seal code as shipped before v2
+ * (test/fixtures/seal-v1-engine.js, from commit 182b485): old peers keep
+ * receiving v1 until they announce `seal: 2`, and old envelopes keep opening.
+ * It used to be read from git HEAD, which is v2 itself once v2 is committed.
  *
  * Run with: node test/seal-v2.test.mjs
  */
@@ -12,15 +13,13 @@ import assert from 'assert';
 import fs from 'fs';
 import path from 'path';
 import vm from 'vm';
-import { execFileSync } from 'child_process';
 import { webcrypto } from 'crypto';
 import { fileURLToPath } from 'url';
 
 const DIR = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(DIR, '..');
 const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-let headHtml = null;
-try { headHtml = execFileSync('git', ['show', 'HEAD:index.html'], { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }); } catch { /* no git */ }
+const v1Src = fs.readFileSync(path.join(DIR, 'fixtures', 'seal-v1-engine.js'), 'utf8');
 
 function engineFrom(src) {
   const i = src.indexOf('  async encryptWithPublicKey(plaintext, pubKeyHex) {');
@@ -29,7 +28,8 @@ function engineFrom(src) {
   return vm.runInNewContext(`({ ${src.slice(i, j)} })`, { crypto: webcrypto, TextEncoder, TextDecoder, Uint8Array, Array, Set });
 }
 const NEW = engineFrom(html);
-const OLD = headHtml ? engineFrom(headHtml) : null;
+const OLD = vm.runInNewContext(`({ ${v1Src.replace(/^\/\/.*\n/gm, '')} })`, { crypto: webcrypto, TextEncoder, TextDecoder, Uint8Array, Array, Set });
+assert.ok(typeof OLD.decryptWithPrivateKey === 'function' && !('markSealV2' in OLD), 'the fixture is the v1 engine');
 
 const hex = (b) => Array.from(new Uint8Array(b)).map((x) => x.toString(16).padStart(2, '0')).join('');
 async function identity() {

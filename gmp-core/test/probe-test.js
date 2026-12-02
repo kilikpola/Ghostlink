@@ -32,6 +32,7 @@ import { generateSeedPhrase } from '../dist/seed-phrase.js';
 import { ghostAddressFromNodeId } from '../dist/ghost-address.js';
 import { findSeedPhrase } from '../dist/seed-guard.js';
 import { absenceAsserter } from './helpers/assert-absent.mjs';
+import { freePort } from './helpers/free-port.mjs'; // a port outside the ephemeral range (see the helper)
 
 let run = 0, passed = 0, failed = 0;
 const assert = (c, m) => { run++; c ? (passed++, console.log(`  ✓ ${m}`)) : (failed++, console.error(`  ✗ ${m}`)); };
@@ -46,13 +47,6 @@ process.env.TMPDIR = path.join(tmp, 'tmpdir');
 fs.mkdirSync(process.env.TMPDIR);
 process.on('exit', () => { try { fs.rmSync(tmp, { recursive: true, force: true }); } catch { /* best effort */ } });
 
-async function freePort() {
-  const s = net.createServer();
-  await new Promise((r) => s.listen(0, '127.0.0.1', r));
-  const { port } = s.address();
-  await new Promise((r) => s.close(r));
-  return port;
-}
 
 /** The process-wide data dir the probe runs with: it must come out byte-identical. */
 const realDir = path.join(tmp, 'real-node-data');

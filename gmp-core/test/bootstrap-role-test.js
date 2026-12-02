@@ -9,7 +9,6 @@
  */
 import './helpers/isolate-data.mjs'; // must stay first: keeps state out of gmp-core/data
 import fs from 'fs';
-import net from 'net';
 import os from 'os';
 import path from 'path';
 import { spawn } from 'child_process';
@@ -17,6 +16,7 @@ import { fileURLToPath } from 'url';
 import { generateSeedPhrase } from '../dist/seed-phrase.js';
 import { deriveIdentityFromSeedPhrase, bytesToHex } from '../dist/identity.js';
 import { absenceAsserter } from './helpers/assert-absent.mjs';
+import { freePort } from './helpers/free-port.mjs'; // a port outside the ephemeral range (see the helper)
 
 let run = 0, passed = 0, failed = 0;
 const assert = (c, m) => { run++; c ? (passed++, console.log(`  ✓ ${m}`)) : (failed++, console.error(`  ✗ ${m}`)); };
@@ -27,13 +27,6 @@ const cli = path.join(here, '..', 'dist', 'cli.js');
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'gmp-bootrole-'));
 const RUN_MS = 4000;
 
-async function freePort() {
-  const s = net.createServer();
-  await new Promise((r) => s.listen(0, '127.0.0.1', r));
-  const { port } = s.address();
-  await new Promise((r) => s.close(r));
-  return port;
-}
 
 /** Start `cli.js <cmd>`; resolves once it has started, with a stop() that returns its parsed log. */
 async function startNode(name, cmd, { peers = [], extraEnv = {} } = {}) {

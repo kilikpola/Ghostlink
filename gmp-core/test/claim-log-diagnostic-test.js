@@ -13,7 +13,6 @@
 import './helpers/isolate-data.mjs'; // must stay first: keeps state out of gmp-core/data
 import crypto from 'crypto';
 import fs from 'fs';
-import net from 'net';
 import os from 'os';
 import path from 'path';
 import { spawn } from 'child_process';
@@ -21,6 +20,7 @@ import { fileURLToPath } from 'url';
 
 import { inspectClaimLogs, describeClaimLogReport } from '../dist/claim-log-diagnostic.js';
 import { absenceAsserter } from './helpers/assert-absent.mjs';
+import { freePort } from './helpers/free-port.mjs'; // a port outside the ephemeral range (see the helper)
 
 let run = 0, passed = 0, failed = 0;
 const assert = (c, m) => { run++; c ? (passed++, console.log(`  ✓ ${m}`)) : (failed++, console.error(`  ✗ ${m}`)); };
@@ -138,13 +138,6 @@ console.log('\n=== 1 + 2. the check finds duplicates, and touches nothing ===');
   }
 }
 
-async function freePort() {
-  const s = net.createServer();
-  await new Promise((r) => s.listen(0, '127.0.0.1', r));
-  const { port } = s.address();
-  await new Promise((r) => s.close(r));
-  return port;
-}
 
 console.log('\n=== 3. the real `gmp public-peer` logs both, early ===');
 {

@@ -9,11 +9,11 @@
  */
 import './helpers/isolate-data.mjs'; // must stay first: keeps state out of gmp-core/data
 import fs from 'fs';
-import net from 'net';
 import os from 'os';
 import path from 'path';
 import { spawn, spawnSync } from 'child_process';
 import { fileURLToPath } from 'url';
+import { freePort } from './helpers/free-port.mjs'; // a port outside the ephemeral range (see the helper)
 
 let run = 0, passed = 0, failed = 0;
 const assert = (c, m) => { run++; c ? (passed++, console.log(`  ✓ ${m}`)) : (failed++, console.error(`  ✗ ${m}`)); };
@@ -22,13 +22,6 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const probe = path.join(here, 'helpers', 'production-node-probe.mjs');
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'gmp-strictrole-'));
 
-async function freePort() {
-  const s = net.createServer();
-  await new Promise((r) => s.listen(0, '127.0.0.1', r));
-  const { port } = s.address();
-  await new Promise((r) => s.close(r));
-  return port;
-}
 
 async function start(entry, { seed, dataDir, extraEnv = {} }) {
   const env = { ...process.env, PROBE_SEED: seed, GMP_HELLO_TIMEOUT_MS: '500', GMP_HANDSHAKE_TIMEOUT_MS: '500', GMP_LAN_DISCOVERY: 'false', GMP_METRICS_PORT: String(await freePort()), ...extraEnv };

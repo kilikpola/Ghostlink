@@ -18,12 +18,12 @@ import { spawn } from 'child_process';
 import crypto from 'crypto';
 import { PeerCache } from '../dist/peer-cache.js';
 import fs from 'fs';
-import net from 'net';
 import os from 'os';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { GMPNodeManager } from '../dist/gmp-node-manager.js';
 import { absenceAsserter } from './helpers/assert-absent.mjs';
+import { freePort } from './helpers/free-port.mjs'; // a port outside the ephemeral range (see the helper)
 const { assertAbsent, assertAbsentAsync } = absenceAsserter(assert);
 
 let testsPassed = 0;
@@ -35,10 +35,6 @@ function assert(condition, message) {
 const here = path.dirname(fileURLToPath(import.meta.url));
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'gmp-selfhost-'));
 const delay = (ms) => new Promise((r) => setTimeout(r, ms));
-const freePort = () => new Promise((resolve) => {
-  const s = net.createServer();
-  s.listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => resolve(port)); });
-});
 const once = (em, ev, pred = () => true, ms = 15000) => new Promise((resolve, reject) => {
   const t = setTimeout(() => { em.off(ev, h); reject(new Error(`timeout waiting for ${ev}`)); }, ms);
   const h = (e) => { if (pred(e)) { clearTimeout(t); em.off(ev, h); resolve(e); } };

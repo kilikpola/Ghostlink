@@ -15,7 +15,6 @@
  */
 import './helpers/isolate-data.mjs'; // must stay first: keeps state out of gmp-core/data
 import fs from 'fs';
-import net from 'net';
 import os from 'os';
 import path from 'path';
 import { spawn, execFileSync } from 'child_process';
@@ -24,6 +23,7 @@ import { findSeedPhrase, containsSeedPhrase, seedRuns } from '../dist/seed-guard
 import { generateSeedPhrase } from '../dist/seed-phrase.js';
 import { deriveIdentityFromSeedPhrase, bytesToHex } from '../dist/identity.js';
 import { absenceAsserter } from './helpers/assert-absent.mjs';
+import { freePort } from './helpers/free-port.mjs'; // a port outside the ephemeral range (see the helper)
 
 let run = 0, passed = 0, failed = 0;
 const assert = (c, m) => { run++; c ? (passed++, console.log(`  ✓ ${m}`)) : (failed++, console.error(`  ✗ ${m}`)); };
@@ -158,13 +158,6 @@ console.log('\n=== 5. a real public peer prints no seed phrase ===');
 {
   const phrase = generateSeedPhrase();
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gmp-seedleak-'));
-  const freePort = async () => {
-    const s = net.createServer();
-    await new Promise((r) => s.listen(0, '127.0.0.1', r));
-    const { port } = s.address();
-    await new Promise((r) => s.close(r));
-    return port;
-  };
   const port = await freePort();
   const env = {
     ...process.env, GMP_SEED_PHRASE: phrase, GMP_DATA_DIR: dataDir, PORT: String(port),

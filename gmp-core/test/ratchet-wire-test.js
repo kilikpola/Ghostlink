@@ -16,13 +16,13 @@
  */
 import crypto from 'crypto';
 import fs from 'fs';
-import net from 'net';
 import os from 'os';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import WebSocket from 'ws';
 import { absenceAsserter } from './helpers/assert-absent.mjs';
 import { fileAnchor } from './helpers/ratchet-store-helpers.mjs';
+import { freePort } from './helpers/free-port.mjs'; // a port outside the ephemeral range (see the helper)
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const pkg = path.join(here, '..');
@@ -50,7 +50,6 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'r7-wire-'));
 process.on('exit', () => { try { fs.rmSync(tmp, { recursive: true, force: true }); } catch { /* best effort */ } });
 let nDir = 0;
 const dirOf = (l) => { const d = path.join(tmp, `${String(++nDir).padStart(3, '0')}-${l}`); fs.mkdirSync(d, { recursive: true }); return d; };
-const freePort = () => new Promise((resolve) => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => resolve(p)); }); });
 const TOKEN = crypto.randomBytes(16).toString('hex');
 const base = { disableBootstrap: true, GMP_LAN_DISCOVERY: false, storeForward: false, GMP_METRICS_PORT: 0, GMP_PORT: 0 };
 

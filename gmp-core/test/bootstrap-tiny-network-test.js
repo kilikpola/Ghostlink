@@ -22,16 +22,15 @@
 
 import './helpers/isolate-data.mjs'; // must stay first: keeps state out of gmp-core/data
 import fs from 'fs';
-import net from 'net';
 import os from 'os';
 import path from 'path';
 import { absenceAsserter } from './helpers/assert-absent.mjs';
+import { freePort } from './helpers/free-port.mjs'; // a port outside the ephemeral range (see the helper)
 
 let testsPassed = 0, testsFailed = 0;
 function assert(c, m) { if (c) { testsPassed++; console.log(`  ✓ ${m}`); } else { testsFailed++; console.error(`  ✗ ${m}`); } }
 const { assertAbsent } = absenceAsserter(assert);
 const delay = (ms) => new Promise((r) => setTimeout(r, ms));
-const freePort = () => new Promise((resolve) => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => resolve(port)); }); });
 const waitFor = async (fn, ms = 10000) => { const end = Date.now() + ms; while (Date.now() < end) { if (await fn()) return true; await delay(100); } return false; };
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'gmp-tiny-net-'));
